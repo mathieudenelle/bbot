@@ -1,0 +1,150 @@
+<mujoco model="proto_v5">
+  
+  <compiler angle="degree" meshdir="cad/export/meshes" />
+  <option timestep="0.002" integrator="implicitfast" />
+  <default>
+    <joint damping="0.62" armature="0.01" frictionloss="0.05" />
+    <position kp="25" forcerange="-2.2 2.2" inheritrange="1" />
+    <default class="masse">
+      <geom type="box" contype="0" conaffinity="0" rgba="0.1 0.1 0.1 1" />
+    </default>
+    <default class="servo">
+      <geom type="box" mass="0.055" contype="0" conaffinity="0" rgba="0.1 0.1 0.1 1" />
+    </default>
+    <default class="piece">
+      <geom type="box" contype="0" conaffinity="0" rgba="0.95 0.55 0.1 0.6" />
+    </default>
+    <default class="seg">
+      <geom type="capsule" size="0.012" mass="0.015" rgba="0.9 0.6 0.2 1" />
+    </default>
+  </default>
+  <asset>
+    <mesh name="lacet_G_1" file="lacet_G_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="roulis_G_1" file="roulis_G_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="cuisse_G_1" file="cuisse_G_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="tibia_G_1" file="tibia_G_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="pied_G_1" file="pied_G_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="lacet_D_1" file="lacet_D_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="roulis_D_1" file="roulis_D_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="cuisse_D_1" file="cuisse_D_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="tibia_D_1" file="tibia_D_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="pied_D_1" file="pied_D_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+    <mesh name="sts3215" file="STS3215_03a_v1_v10_1.stl" scale="0.001 0.001 0.001" inertia="exact" />
+  </asset>
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" />
+    <geom name="sol" type="plane" size="2 2 0.1" friction="1 0.005 0.0001" rgba="0.8 0.8 0.8 1" />
+    <body name="torse" pos="0 0 0.2000">
+      <freejoint />
+      <geom name="torse" type="box" size="0.04 0.05 0.04" mass="0.10" rgba="0.3 0.5 0.8 0.4" />
+      <geom name="batterie" class="masse" size="0.03 0.0175 0.0125" pos="0 0 -0.0275" mass="0.075" rgba="0.9 0.8 0.1 1" />
+      <geom name="pi5" class="masse" size="0.0425 0.028 0.008" pos="0 0 0.010" mass="0.050" rgba="0.1 0.6 0.2 1" />
+      <geom name="srv_lacet_G" class="servo" size="0.0226 0.01235 0.0159" pos="-0.0124  0.025 -0.0241" mass="0" group="3" />
+      <geom name="srv_lacet_D" class="servo" size="0.0226 0.01235 0.0159" pos="-0.0124 -0.025 -0.0241" mass="0" group="3" />
+      <geom name="srv_cou_tangage" class="servo" size="0.0226 0.0159 0.01235" pos="0.015 0 0.025" />
+      <site name="imu" pos="0 0 0" />
+      <body name="cou" pos="0.015 0 0.04">
+        <joint name="cou_tangage" axis="0 1 0" range="-70 70" />
+        <geom name="srv_cou_lacet" class="servo" size="0.0226 0.01235 0.0159" pos="0 0 0.0175" />
+        <body name="tete" pos="0 0 0.035">
+          <joint name="cou_lacet" axis="0 0 1" range="-90 90" />
+          <geom name="tete" type="box" size="0.035 0.04 0.03" pos="0.005 0 0.03" mass="0.04" rgba="0.95 0.95 0.95 1" />
+        </body>
+      </body>
+      <body name="hanche_lacet_G" pos="0 0.025 -0.04">
+        <joint name="hanche_lacet_G" axis="0 0 1" range="-45 60" />
+        <geom name="pc_lacet_G" class="piece" size="0.02 0.016 0.004" pos="0 0 -0.0045" mass="0" group="3" />
+        <geom name="srv_roulis_G" class="servo" size="0.0159 0.01235 0.0226" pos="0 0 -0.0304" mass="0" group="3" />
+        <body name="hanche_roulis_G" pos="0 0 -0.018">
+          <joint name="hanche_roulis_G" axis="1 0 0" range="-20 25" />
+          <geom name="pc_roulis_G" class="piece" size="0.004 0.02 0.014" pos="0.02 0.02 0" mass="0" group="3" />
+          <body name="cuisse_G" pos="0 0.0474 0">
+            <joint name="hanche_tangage_G" axis="0 1 0" range="-110 30" />
+            <geom name="cuisse_G" class="seg" fromto="0 0 0  0 0 -0.05638" mass="0" group="3" />
+            <geom name="srv_tangage_G" class="servo" size="0.0226 0.0159 0.01235" pos="0.00638 0 -0.01063" euler="0 59.04 0" mass="0" group="3" />
+            <geom name="srv_genou_G" class="servo" size="0.0226 0.0159 0.01235" pos="0.01063 0 -0.04999" euler="0 -30.96 0" mass="0" group="3" />
+            <body name="tibia_G" pos="0 0 -0.05638">
+              <joint name="genou_G" axis="0 1 0" range="-10 140" />
+              <geom name="tibia_G" class="seg" fromto="0 0 0  0 0 -0.056" mass="0" group="3" />
+              <geom name="srv_cheville_G" class="servo" size="0.01235 0.0159 0.0226" pos="0 0 -0.0436" mass="0" group="3" />
+              <body name="pied_G" pos="0 0 -0.056">
+                <joint name="cheville_G" axis="0 1 0" range="-85 85" />
+                <geom name="pied_G" type="box" size="0.03085 0.02585 0.0030" pos="0.00004 0.00127 -0.02558" euler="12 0 0" mass="0" rgba="0.2 0.2 0.2 1" group="3" />
+                <site name="pied_G" pos="0 0 -0.020" />
+                <geom name="cao_pied_G_1" type="mesh" mesh="pied_G_1" pos="0.000044 -0.072400 0.130380" quat="1.000000 -0.000000 0.000000 -0.000000" mass="0.03848" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+              </body>
+              <geom name="cao_tibia_G_1" type="mesh" mesh="tibia_G_1" pos="0.000044 -0.072400 0.074380" quat="1.000000 -0.000000 0.000000 -0.000000" mass="0.02039" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+              <geom name="cao_STS3215_03a_v1_v10_5" type="mesh" mesh="sts3215" pos="0.000044 -0.000000 -0.043500" quat="0.500000 -0.500000 0.500000 0.500000" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+            </body>
+            <geom name="cao_cuisse_G_1" type="mesh" mesh="cuisse_G_1" pos="-0.000014 -0.072400 0.018000" quat="1.000000 -0.000000 -0.000392 -0.000000" mass="0.02135" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+            <geom name="cao_STS3215_03a_v1_v10_3" type="mesh" mesh="sts3215" pos="0.006438 0.000000 -0.010715" quat="0.348196 0.348196 -0.615434 0.615434" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+            <geom name="cao_STS3215_03a_v1_v10_4" type="mesh" mesh="sts3215" pos="0.010759 -0.000000 -0.049942" quat="0.188966 -0.188966 0.681390 0.681390" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+          </body>
+          <geom name="cao_roulis_G_1" type="mesh" mesh="roulis_G_1" pos="0.000000 -0.025000 0.018000" quat="1.000000 0.000000 0.000000 0.000000" mass="0.01658" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+        </body>
+        <geom name="cao_lacet_G_1" type="mesh" mesh="lacet_G_1" pos="0.000000 -0.025000 0.000000" quat="1.000000 0.000000 0.000000 0.000000" mass="0.01695" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+        <geom name="cao_STS3215_03a_v1_v10_2" type="mesh" mesh="sts3215" pos="0.000000 0.000000 -0.030500" quat="0.000000 0.707107 0.000000 0.707107" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+      </body>
+      <body name="hanche_lacet_D" pos="0 -0.025 -0.04">
+        <joint name="hanche_lacet_D" axis="0 0 1" range="-60 45" />
+        <geom name="pc_lacet_D" class="piece" size="0.02 0.016 0.004" pos="0 0 -0.0045" mass="0" group="3" />
+        <geom name="srv_roulis_D" class="servo" size="0.0159 0.01235 0.0226" pos="0 0 -0.0304" mass="0" group="3" />
+        <body name="hanche_roulis_D" pos="0 0 -0.018">
+          <joint name="hanche_roulis_D" axis="1 0 0" range="-25 20" />
+          <geom name="pc_roulis_D" class="piece" size="0.004 0.02 0.014" pos="0.02 -0.02 0" mass="0" group="3" />
+          <body name="cuisse_D" pos="0 -0.0474 0">
+            <joint name="hanche_tangage_D" axis="0 1 0" range="-110 30" />
+            <geom name="cuisse_D" class="seg" fromto="0 0 0  0 0 -0.05638" mass="0" group="3" />
+            <geom name="srv_tangage_D" class="servo" size="0.0226 0.0159 0.01235" pos="0.00638 0 -0.01063" euler="0 59.04 0" mass="0" group="3" />
+            <geom name="srv_genou_D" class="servo" size="0.0226 0.0159 0.01235" pos="0.01063 0 -0.04999" euler="0 -30.96 0" mass="0" group="3" />
+            <body name="tibia_D" pos="0 0 -0.05638">
+              <joint name="genou_D" axis="0 1 0" range="-10 140" />
+              <geom name="tibia_D" class="seg" fromto="0 0 0  0 0 -0.056" mass="0" group="3" />
+              <geom name="srv_cheville_D" class="servo" size="0.01235 0.0159 0.0226" pos="0 0 -0.0436" mass="0" group="3" />
+              <body name="pied_D" pos="0 0 -0.056">
+                <joint name="cheville_D" axis="0 1 0" range="-85 85" />
+                <geom name="pied_D" type="box" size="0.03085 0.02585 0.0030" pos="0.00004 -0.00127 -0.02558" euler="-12 0 0" mass="0" rgba="0.2 0.2 0.2 1" group="3" />
+                <site name="pied_D" pos="0 0 -0.020" />
+                <geom name="cao_pied_D_1" type="mesh" mesh="pied_D_1" pos="0.000044 0.072400 0.130380" quat="-0.000000 1.000000 0.000000 -0.000000" mass="0.03848" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+              </body>
+              <geom name="cao_tibia_D_1" type="mesh" mesh="tibia_D_1" pos="0.000044 0.072400 0.074380" quat="-0.000000 1.000000 0.000000 -0.000000" mass="0.02039" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+              <geom name="cao_STS3215_03a_v1_v10_10" type="mesh" mesh="sts3215" pos="0.000044 0.000000 -0.043500" quat="0.500000 0.500000 0.500000 -0.500000" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+            </body>
+            <geom name="cao_cuisse_D_1" type="mesh" mesh="cuisse_D_1" pos="-0.000014 0.072400 0.018000" quat="-0.000000 1.000000 0.000000 0.000392" mass="0.02135" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+            <geom name="cao_STS3215_03a_v1_v10_8" type="mesh" mesh="sts3215" pos="0.006438 0.000000 -0.010715" quat="-0.348196 0.348196 0.615434 0.615434" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+            <geom name="cao_STS3215_03a_v1_v10_9" type="mesh" mesh="sts3215" pos="0.010759 0.000000 -0.049942" quat="0.188966 0.188966 0.681390 -0.681390" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+          </body>
+          <geom name="cao_roulis_D_1" type="mesh" mesh="roulis_D_1" pos="0.000000 0.025000 0.018000" quat="0.000000 1.000000 0.000000 0.000000" mass="0.01658" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+        </body>
+        <geom name="cao_lacet_D_1" type="mesh" mesh="lacet_D_1" pos="0.000000 0.025000 0.000000" quat="0.000000 1.000000 0.000000 0.000000" mass="0.01695" contype="0" conaffinity="0" group="1" rgba="0.95 0.6 0.2 1" />
+        <geom name="cao_STS3215_03a_v1_v10_7" type="mesh" mesh="sts3215" pos="0.000000 0.000000 -0.030500" quat="0.000000 0.707107 0.000000 0.707107" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+      </body>
+      <geom name="cao_STS3215_03a_v1_v10_1" type="mesh" mesh="sts3215" pos="-0.012500 0.025000 -0.021300" quat="0.000000 1.000000 0.000000 0.000000" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+      <geom name="cao_STS3215_03a_v1_v10_6" type="mesh" mesh="sts3215" pos="-0.012500 -0.025000 -0.021300" quat="0.000000 1.000000 0.000000 0.000000" mass="0.05432" contype="0" conaffinity="0" group="1" rgba="0.15 0.15 0.15 1" />
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="cou_tangage" joint="cou_tangage" />
+    <position name="cou_lacet" joint="cou_lacet" />
+    <position name="hanche_lacet_G" joint="hanche_lacet_G" />
+    <position name="hanche_roulis_G" joint="hanche_roulis_G" />
+    <position name="hanche_tangage_G" joint="hanche_tangage_G" />
+    <position name="genou_G" joint="genou_G" />
+    <position name="cheville_G" joint="cheville_G" />
+    <position name="hanche_lacet_D" joint="hanche_lacet_D" />
+    <position name="hanche_roulis_D" joint="hanche_roulis_D" />
+    <position name="hanche_tangage_D" joint="hanche_tangage_D" />
+    <position name="genou_D" joint="genou_D" />
+    <position name="cheville_D" joint="cheville_D" />
+  </actuator>
+  <sensor>
+    <gyro name="gyro" site="imu" />
+    <accelerometer name="accel" site="imu" />
+    <framequat name="quat" objtype="site" objname="imu" />
+  </sensor>
+  <keyframe>
+    <key name="debout" qpos="0 0 0.2000  1 0 0 0   0 0   0 0 0 0 0   0 0 0 0 0" />
+    <key name="ventre" qpos="0 0 0.07   0.7071 0 0.7071 0   0 0   0 0 0 0 0   0 0 0 0 0" />
+    <key name="dos" qpos="0 0 0.07   0.7071 0 -0.7071 0  0 0   0 0 0 0 0   0 0 0 0 0" />
+  </keyframe>
+</mujoco>

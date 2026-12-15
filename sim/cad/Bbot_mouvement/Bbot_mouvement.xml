@@ -1,0 +1,278 @@
+<mujoco model="Bbot_mouvement">
+    <compiler angle="radian" />
+    <asset>
+        <mesh name="lacet_G" file="meshes/lacet_G.stl" scale="0.001 0.001 0.001" />
+        <mesh name="roulis_G" file="meshes/roulis_G.stl" scale="0.001 0.001 0.001" />
+        <mesh name="cuisse_G" file="meshes/cuisse_G.stl" scale="0.001 0.001 0.001" />
+        <mesh name="tibia_G" file="meshes/tibia_G.stl" scale="0.001 0.001 0.001" />
+        <mesh name="pied_G" file="meshes/pied_G.stl" scale="0.001 0.001 0.001" />
+        <mesh name="lacet_D" file="meshes/lacet_D.stl" scale="0.001 0.001 0.001" />
+        <mesh name="roulis_D" file="meshes/roulis_D.stl" scale="0.001 0.001 0.001" />
+        <mesh name="cuisse_D" file="meshes/cuisse_D.stl" scale="0.001 0.001 0.001" />
+        <mesh name="tibia_D" file="meshes/tibia_D.stl" scale="0.001 0.001 0.001" />
+        <mesh name="pied_D" file="meshes/pied_D.stl" scale="0.001 0.001 0.001" />
+        <mesh name="torse" file="meshes/torse.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac2" file="meshes/STS3215_03a-v1-v10_ac2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_ac1" file="meshes/STS3215_03a-v1-v10_ac1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10_main" file="meshes/STS3215_03a-v1-v10_main.stl" scale="0.001 0.001 0.001" />
+        <mesh name="STS3215_03a-v1-v10" file="meshes/STS3215_03a-v1-v10.stl" scale="0.001 0.001 0.001" />
+    </asset>
+    <worldbody>
+        <light directional="true" pos="-0.5 0.5 3" dir="0 0 -1" />
+        <geom pos="0 0 0" size="1 1 1" type="plane" rgba="1 0.83 0.61 0.5" />
+        <body name="cuisse_G" pos="-1.4123862372970031e-05 -5.393844914550087e-19 -5.54120882623188e-09" euler="-5.665540264754546e-16 -0.0007846591012382806 -3.4845871178476626e-19">
+            <geom name="cuisse_G_geom" type="mesh" mesh="cuisse_G" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.021346633439593067" pos="0.019197961859212815 0.07849623624308315 -0.04847643728037493" fullinertia="7.720345616870512e-06 8.976169568863152e-06 6.778042857954652e-06 2.8059153815927223e-07 1.8429137854452347e-06 4.248670742707001e-09" />
+        </body>
+        <body name="cuisse_D" pos="-1.4123862372971932e-05 -1.0584756757970346e-37 -5.54120883844347e-09" euler="-3.1415926535897927 0.0007846591012385024 -3.4845871178484166e-19">
+            <geom name="cuisse_D_geom" type="mesh" mesh="cuisse_D" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.02134663343959307" pos="0.019197961859212836 0.07849623624308313 0.048476437280375026" fullinertia="7.720345616870544e-06 8.976169568863112e-06 6.778042857954789e-06 2.805915381592451e-07 -1.842913785445239e-06 -4.248670742652751e-09" />
+        </body>
+        <body name="torse" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="torse_geom" type="mesh" mesh="torse" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="2.94375" pos="0.0 1.2126596023639043e-17 0.06140000000000001" fullinertia="0.0019931640624999917 0.003066406249999992 0.003833007812499998 0.0 0.0 7.639300747541716e-19" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="-0.0125 0.025 0.0187" euler="3.141592653589793 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.00030171188344290555 9.112695125392859e-15 0.00012624644458155253" fullinertia="7.590175460819709e-06 1.4041194523028402e-05 1.1758112592857047e-05 1.0089869429984332e-17 -1.0584513931307381e-07 -7.71449648669437e-18" />
+            <body name="lacet_G" pos="0.0125 0.024999999999999994 0.018700000000000005" euler="-3.141592653589793 0.0 -0.0">
+                <joint name="STS3215_03a-v1-v10_Révolution-21" type="hinge" axis="0.0 0.0 -1.0" pos="0.0 0.025 0.0" />
+                <geom name="lacet_G_geom" type="mesh" mesh="lacet_G" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.016949157542158075" pos="0.00012295871666114305 0.024999999999997906 -0.021621569008229678" fullinertia="7.358190904431216e-06 6.047266510278352e-06 4.1313593557260555e-06 -1.213387931831586e-18 4.275911670364131e-08 5.55653613398821e-19" />
+            </body>
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="1.6653345369377363e-18 0.025 -0.0305" euler="-3.141592653589793 1.5707963267948963 0">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.0003017118834429055 9.112673637074052e-15 0.0001262464445815526" fullinertia="7.590175460819715e-06 1.4041194523028405e-05 1.175811259285704e-05 1.0082290182130612e-17 -1.0584513931307618e-07 -7.720083001803615e-18" />
+            <body name="roulis_G" pos="0.030499999999999996 0.025000000000000005 -8.43769498715119e-18" euler="3.141592653589793 1.5707963267948963 0">
+                <joint name="STS3215_03a-v1-v10_Révolution-22" type="hinge" axis="1.0 0.0 0.0" pos="0.0 0.025 0.0" />
+                <geom name="roulis_G_geom" type="mesh" mesh="roulis_G" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.016582363131852712" pos="0.0010027448096420837 0.03980027266455427 -0.017526255802285225" fullinertia="3.051652135173223e-06 6.662854133560812e-06 8.053443325161922e-06 -6.983444519833442e-08 9.251960742170376e-08 4.982426098118121e-08" />
+                <body name="STS3215_03a-v1-v10" pos="0.00643797593637567 0.07239999999999999 -0.028714591258776397" euler="1.5707963267948966 -2.465190328815663e-32 2.111848394913139">
+                    <joint name="roulis_G_Révolution-23" type="hinge" axis="-4.172161080689705e-17 6.945346205962411e-17 0.9999999999999996" pos="0.012499999999999987 -3.469446951953614e-18 0.018699999999999987" />
+                    <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+                    <inertial mass="0.054322368797534895" pos="-0.0003017118834429066 9.113857672021775e-15 0.00012624644458155025" fullinertia="7.590175460819692e-06 1.404119452302836e-05 1.1758112592857016e-05 1.0067410094590987e-17 -1.0584513931308538e-07 -7.714007356291119e-18" />
+                </body>
+            </body>
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="-1.4123862372970031e-05 -5.393844914550087e-19 -5.54120882623188e-09" euler="-5.665540264754546e-16 -0.0007846591012382806 -3.4845871178476626e-19">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.412386237297e-05 5.393862736437245e-19 -5.541208897967008e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="-1.4123862372970031e-05 -5.393844914550087e-19 -5.54120882623188e-09" euler="-5.665540264754546e-16 -0.0007846591012382806 -3.4845871178476626e-19">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.412386237297e-05 5.393862736437245e-19 -5.541208897967008e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="-1.4123862372970031e-05 -5.393844914550087e-19 -5.54120882623188e-09" euler="-5.665540264754546e-16 -0.0007846591012382806 -3.4845871178476626e-19">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.412386237297e-05 5.393862736437245e-19 -5.541208897967008e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="-1.4123862372970031e-05 -5.393844914550087e-19 -5.54120882623188e-09" euler="-5.665540264754546e-16 -0.0007846591012382806 -3.4845871178476626e-19">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.412386237297e-05 5.393862736437245e-19 -5.541208897967008e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="-1.4123862372970031e-05 -5.393844914550087e-19 -5.54120882623188e-09" euler="-5.665540264754546e-16 -0.0007846591012382806 -3.4845871178476626e-19">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.412386237297e-05 5.393862736437245e-19 -5.541208897967008e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="-1.4123862372970031e-05 -5.393844914550087e-19 -5.54120882623188e-09" euler="-5.665540264754546e-16 -0.0007846591012382806 -3.4845871178476626e-19">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.412386237297e-05 5.393862736437245e-19 -5.541208897967008e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="0.010758830460316275 0.07239999999999996 -0.06794216722496303" euler="-1.5707963267948977 6.969172090270076e-19 2.600540585471551">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.0003017118834429083 9.116812122941798e-15 0.00012624644458155015" fullinertia="7.5901754608197256e-06 1.4041194523028446e-05 1.1758112592857023e-05 1.0082656687641564e-17 -1.0584513931305423e-07 -7.750198571072034e-18" />
+            <body name="tibia_G" pos="-0.025808614684529687 0.06375624141673447 -0.07240000000000006" euler="-1.5707963267948972 -0.5410520681182425 3.141592653589793">
+                <joint name="STS3215_03a-v1-v10_Révolution-24" type="hinge" axis="-2.956302464634407e-31 1.0 5.393950589985301e-16" pos="-4.423920153988947e-05 0.025 -1.7356347048317074e-08" />
+                <geom name="tibia_G_geom" type="mesh" mesh="tibia_G" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.020390710149444487" pos="-2.6635211086072627e-07 0.07350442004215078 -0.0925855066164372" fullinertia="8.825596417932692e-06 4.772184065975326e-06 7.750262281050372e-06 6.421782377250394e-11 -3.711843046458525e-11 8.169189899640271e-08" />
+            </body>
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="4.423920153988945e-05 0.0 1.735634706179212e-08" euler="-5.393950589985299e-16 2.220446049250312e-16 -8.148991641462363e-32">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="-4.423920153988947e-05 9.361927847390711e-24 -1.735634706180195e-08" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="4.423920153988945e-05 0.0 1.735634706179212e-08" euler="-5.393950589985299e-16 2.220446049250312e-16 -8.148991641462363e-32">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="-4.423920153988947e-05 9.361927847390711e-24 -1.735634706180195e-08" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="4.423920153988945e-05 0.0 1.735634706179212e-08" euler="-5.393950589985299e-16 2.220446049250312e-16 -8.148991641462363e-32">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="-4.423920153988947e-05 9.361927847390711e-24 -1.735634706180195e-08" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="4.423920153986572e-05 0.07239999999999994 -0.1178801431613387" euler="-1.5707963267948974 3.218610983831044e-32 1.570796326794897">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.00030171188344290577 9.11357315697512e-15 0.00012624644458154123" fullinertia="7.590175460819736e-06 1.4041194523028351e-05 1.1758112592856972e-05 1.0088803768270253e-17 -1.0584513931310922e-07 -7.720102444167023e-18" />
+            <body name="pied_G" pos="-0.1178801605176856 2.858824288409778e-17 -0.07490000000000004" euler="-1.5707963267948966 -1.5707963267948963 0">
+                <joint name="STS3215_03a-v1-v10_Révolution-25" type="hinge" axis="-1.6907356935015565e-31 1.0 5.393950589985298e-16" pos="-4.423920153989003e-05 0.0275 0.0024999826436530063" />
+                <geom name="pied_G_geom" type="mesh" mesh="pied_G" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.03847975909458996" pos="-1.0541014422427558e-09 0.07272266251665757 -0.1514110722016143" fullinertia="1.252747472147266e-05 1.2653203096345028e-05 2.002240101090747e-05 5.512400239653083e-13 -1.5816564487708271e-13 -1.492530300153205e-06" />
+            </body>
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="-0.0125 -0.025 0.0187" euler="3.141592653589793 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.00030171188344290555 9.112695125392859e-15 0.00012624644458155253" fullinertia="7.590175460819709e-06 1.4041194523028402e-05 1.175811259285704e-05 1.0089869429984332e-17 -1.0584513931307381e-07 -7.717884618483388e-18" />
+            <body name="lacet_D" pos="0.0125 -0.025000000000000005 0.018699999999999998" euler="1.2246467991473532e-16 0.0 -0.0">
+                <joint name="STS3215_03a-v1-v10_Révolution-26" type="hinge" axis="0.0 0.0 1.0" pos="0.0 -0.025 0.0" />
+                <geom name="lacet_D_geom" type="mesh" mesh="lacet_D" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.01694915754215808" pos="0.00012295871666113636 0.02499999999999791 0.02162156900822966" fullinertia="7.3581909044312805e-06 6.04726651027842e-06 4.131359355726052e-06 -1.2147048033667705e-18 -4.2759116703664875e-08 -5.709002064493984e-19" />
+            </body>
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="0.0 0.0 0.0" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="1.6653345369377363e-18 -0.025 -0.0305" euler="-3.141592653589793 1.5707963267948963 0">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.0003017118834429055 9.112673637074052e-15 0.0001262464445815526" fullinertia="7.590175460819715e-06 1.4041194523028405e-05 1.1758112592857053e-05 1.0082290182130612e-17 -1.0584513931307618e-07 -7.720056532024013e-18" />
+            <body name="roulis_D" pos="0.030500000000000003 -0.024999999999999994 -8.43769498715119e-18" euler="-2.5407181807811967e-33 -1.5707963267948963 0">
+                <joint name="STS3215_03a-v1-v10_Révolution-27" type="hinge" axis="1.0 0.0 0.0" pos="0.0 -0.025 0.0" />
+                <geom name="roulis_D_geom" type="mesh" mesh="roulis_D" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.016582350981192873" pos="0.0010027442996229648 0.039800266542539195 0.017526266113036787" fullinertia="3.0516496758416903e-06 6.6628525188302025e-06 8.053442475440096e-06 -6.983437453838094e-08 -9.251972642781691e-08 -4.982564761903402e-08" />
+            </body>
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="-1.4123862372971932e-05 -1.0584756757970346e-37 -5.54120883844347e-09" euler="5.665540264754546e-16 -0.0007846591012385024 3.4845871178484166e-19">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.4123862372971915e-05 -1.782188708950559e-24 -5.541208885760048e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="-1.4123862372971932e-05 -1.0584756757970346e-37 -5.54120883844347e-09" euler="5.665540264754546e-16 -0.0007846591012385024 3.4845871178484166e-19">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.4123862372971915e-05 -1.782188708950559e-24 -5.541208885760048e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="-1.4123862372971932e-05 -1.0584756757970346e-37 -5.54120883844347e-09" euler="5.665540264754546e-16 -0.0007846591012385024 3.4845871178484166e-19">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.4123862372971915e-05 -1.782188708950559e-24 -5.541208885760048e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="0.006437975936375682 -0.07239999999999999 -0.028714591258776418" euler="-1.5707963267948966 -1.5407439555097887e-33 -2.111848394913139">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.0003017118834429066 9.113857672021775e-15 0.0001262464445815503" fullinertia="7.590175460819692e-06 1.4041194523028434e-05 1.175811259285704e-05 1.0054281083908545e-17 -1.0584513931308676e-07 -7.729997310555738e-18" />
+            <body name="roulis_D" pos="0.027929011412638025 0.009270685348380978 0.07239999999999999" euler="1.5707963267948968 -1.0297442586766543 -3.141592653589793">
+                <joint name="STS3215_03a-v1-v10_Révolution-27" type="hinge" axis="1.0 0.0 0.0" pos="0.0 -0.025 0.0" />
+                <geom name="roulis_D_geom" type="mesh" mesh="roulis_D" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.016582350981192873" pos="0.0010027442996229648 0.039800266542539195 0.017526266113036787" fullinertia="3.0516496758416903e-06 6.6628525188302025e-06 8.053442475440096e-06 -6.983437453838094e-08 -9.251972642781691e-08 -4.982564761903402e-08" />
+            </body>
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="-1.4123862372971932e-05 -1.0584756757970346e-37 -5.54120883844347e-09" euler="5.665540264754546e-16 -0.0007846591012385024 3.4845871178484166e-19">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.4123862372971915e-05 -1.782188708950559e-24 -5.541208885760048e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="-1.4123862372971932e-05 -1.0584756757970346e-37 -5.54120883844347e-09" euler="5.665540264754546e-16 -0.0007846591012385024 3.4845871178484166e-19">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.4123862372971915e-05 -1.782188708950559e-24 -5.541208885760048e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="-1.4123862372971932e-05 -1.0584756757970346e-37 -5.54120883844347e-09" euler="5.665540264754546e-16 -0.0007846591012385024 3.4845871178484166e-19">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="1.4123862372971915e-05 -1.782188708950559e-24 -5.541208885760048e-09" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="0.010758830460321065 -0.07239999999999996 -0.067942167224971" euler="1.5707963267948977 6.969172090271816e-19 -2.600540585472293">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.00030171188344290734 9.113017415338098e-15 0.00012624644458155017" fullinertia="7.590175460819665e-06 1.4041194523028407e-05 1.1758112592856918e-05 1.0118232071426245e-17 -1.0584513931308907e-07 -7.738540023301677e-18" />
+            <body name="tibia_D" pos="-0.025808614684529635 -0.06375624141673439 -0.07240000000000003" euler="-1.5707963267948961 0.5410520681182421 3.141592653589793">
+                <joint name="STS3215_03a-v1-v10_Révolution-29" type="hinge" axis="-7.498124830055662e-28 1.0 -5.393950589985289e-16" pos="-4.423920159508459e-05 -0.025 1.7356347028164744e-08" />
+                <geom name="tibia_D_geom" type="mesh" mesh="tibia_D" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.02039071014944449" pos="-2.6635211086441886e-07 0.07350442004215077 0.09258550661643712" fullinertia="8.825596417932465e-06 4.7721840659754075e-06 7.750262281050267e-06 6.421782376694041e-11 3.7118430481706673e-11 -8.16918989963756e-08" />
+            </body>
+        </body>
+        <body name="STS3215_03a-v1-v10_ac2" pos="4.423920159508461e-05 0.0 1.7356346981856063e-08" euler="5.39395058998529e-16 7.419620473569922e-13 3.496507393173591e-28">
+            <geom name="STS3215_03a-v1-v10_ac2_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="-4.423920159508459e-05 -9.361927788808918e-24 -1.7356347014679867e-08" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_ac1" pos="4.423920159508461e-05 0.0 1.7356346981856063e-08" euler="5.39395058998529e-16 7.419620473569922e-13 3.496507393173591e-28">
+            <geom name="STS3215_03a-v1-v10_ac1_geom" type="mesh" mesh="STS3215_03a-v1-v10_ac1" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="-4.423920159508459e-05 -9.361927788808918e-24 -1.7356347014679867e-08" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10_main" pos="4.423920159508461e-05 0.0 1.7356346981856063e-08" euler="5.39395058998529e-16 7.419620473569922e-13 3.496507393173591e-28">
+            <geom name="STS3215_03a-v1-v10_main_geom" type="mesh" mesh="STS3215_03a-v1-v10_main" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.0" pos="-4.423920159508459e-05 -9.361927788808918e-24 -1.7356347014679867e-08" fullinertia="0.0 0.0 0.0 0.0 0.0 0.0" />
+        </body>
+        <body name="STS3215_03a-v1-v10" pos="4.4239201507625095e-05 -0.07239999999999994 -0.11788014316133871" euler="1.5707963267948974 1.8490206964260844e-28 -1.5707963267956389">
+            <geom name="STS3215_03a-v1-v10_geom" type="mesh" mesh="STS3215_03a-v1-v10" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.054322368797534895" pos="-0.0003017118834429056 9.113570293893165e-15 0.00012624644458154123" fullinertia="7.5901754608197815e-06 1.4041194523028334e-05 1.175811259285708e-05 1.0088913565068225e-17 -1.0584513931310915e-07 -7.720090782043942e-18" />
+            <body name="pied_D" pos="-0.11788016051768566 -2.926478503972874e-17 -0.07240000000000003" euler="-1.5707963267948966 1.5707963267948963 0">
+                <joint name="STS3215_03a-v1-v10_Révolution-30" type="hinge" axis="-5.649593319835445e-28 1.0 -5.393950589985285e-16" pos="-4.4239201595084594e-05 -0.025 1.7356347037046533e-08" />
+                <geom name="pied_D_geom" type="mesh" mesh="pied_D" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.03848085010898053" pos="3.0752728082047755e-09 0.07272285762831542 0.15141074130886356" fullinertia="1.2528007736168625e-05 1.265389183727119e-05 2.0023009066569714e-05 -1.5666342231384167e-12 2.0126279895552144e-12 1.4926179229268253e-06" />
+            </body>
+        </body>
+    </worldbody>
+</mujoco>

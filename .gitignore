@@ -1,0 +1,22 @@
+# Environnements Python et caches
+.venv/
+__pycache__/
+
+# Résultats d'entraînement (checkpoints PPO, ~800 Mo) : à regénérer avec les scripts train_*.py
+sim/runs/
+sim/MJDATA.TXT
+sim/MUJOCO_LOG.TXT
+
+# Anciennes versions de travail (l'historique git les remplace)
+*.bak.py
+*.bak.xml
+
+# Documents et modèles du fabricant du servo (non redistribués ici)
+cad/STS3215_c.step
+cad/*datasheet*.pdf
+
+# Autre projet, sans lien avec Bbot
+sponsor-pod/
+
+# Vidéos générées par sim/rendu_videos.py
+sim/videos/

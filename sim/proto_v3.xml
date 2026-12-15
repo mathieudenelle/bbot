@@ -1,0 +1,153 @@
+<mujoco model="proto_v3">
+  <!-- Repère : X avant, Y gauche, Z haut. Mètres / kg. Pose zéro = debout jambes tendues. -->
+  <compiler angle="degree"/>
+  <option timestep="0.002" integrator="implicitfast"/>
+
+  <!-- ===== Paramètres de géométrie (à modifier ici, valeurs reprises plus bas) =====
+       cuisse = tibia = 0.065 | cheville -> sol = 0.016 (v3, était 0.025) | genou max 155° | écart jambes = 0.080
+       lacet -> roulis = 0.018 (hanche compacte : servos couchés) | roulis et tangage concourants -->
+
+  <default>
+    <joint damping="0.5" armature="0.01" frictionloss="0.05"/>   <!-- provisoire, à identifier -->
+    <position kp="8" forcerange="-2.94 2.94" inheritrange="1"/>  <!-- ctrlrange = range du joint -->
+
+    <!-- Masses internes sans collision (servos, batterie, Pi) -->
+    <default class="masse">
+      <geom type="box" contype="0" conaffinity="0" rgba="0.1 0.1 0.1 1"/>
+    </default>
+    <!-- STS3215 : 45,2 (long) x 24,7 (large) x 35 (dans l'axe de sortie) mm, 55 g -->
+    <default class="servo_axeY">  <!-- sortie selon Y, corps couché selon X : tangage hanche -->
+      <geom type="box" size="0.0226 0.0175 0.0124" mass="0.055" contype="0" conaffinity="0" rgba="0.1 0.1 0.1 1"/>
+    </default>
+    <default class="servo_axeY_vertical">  <!-- sortie selon Y, corps vertical : genou, cheville -->
+      <geom type="box" size="0.0124 0.0175 0.0226" mass="0.055" contype="0" conaffinity="0" rgba="0.1 0.1 0.1 1"/>
+    </default>
+    <default class="servo_axeX">  <!-- sortie selon X, corps couché selon Y : roulis hanche -->
+      <geom type="box" size="0.0175 0.0226 0.0124" mass="0.055" contype="0" conaffinity="0" rgba="0.1 0.1 0.1 1"/>
+    </default>
+    <default class="servo_axeZ">  <!-- sortie selon Z, corps couché : lacet hanche, lacet cou -->
+      <geom type="box" size="0.0226 0.0124 0.0175" mass="0.055" contype="0" conaffinity="0" rgba="0.1 0.1 0.1 1"/>
+    </default>
+
+    <default class="seg">
+      <geom type="capsule" size="0.012" mass="0.015" rgba="0.9 0.6 0.2 1"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1"/>
+    <geom name="sol" type="plane" size="2 2 0.1" friction="1 0.005 0.0001" rgba="0.8 0.8 0.8 1"/>
+
+    <body name="torse" pos="0 0 0.204">
+      <freejoint/>
+      <!-- Coque (collision) : seule la structure, 100 g -->
+      <geom name="torse" type="box" size="0.04 0.05 0.04" mass="0.10" rgba="0.3 0.5 0.8 0.4"/>
+      <!-- Masses internes : tout le lourd en bas -->
+      <geom name="batterie"  class="masse" size="0.03 0.0175 0.0125" pos="0 0 -0.0275" mass="0.075" rgba="0.9 0.8 0.1 1"/>
+      <geom name="pi5"       class="masse" size="0.0425 0.028 0.008" pos="0 0 0.010"  mass="0.050" rgba="0.1 0.6 0.2 1"/>
+      <geom name="srv_lacet_G" class="servo_axeZ" pos="0  0.04 -0.0225"/>
+      <geom name="srv_lacet_D" class="servo_axeZ" pos="0 -0.04 -0.0225"/>
+      <geom name="srv_cou_tangage" class="servo_axeY" pos="0.015 0 0.025"/>
+      <site name="imu" pos="0 0 0"/>
+
+      <!-- ===== Cou + tête ===== -->
+      <body name="cou" pos="0.015 0 0.04">
+        <joint name="cou_tangage" axis="0 1 0" range="-70 70"/>
+        <geom name="srv_cou_lacet" class="servo_axeZ" pos="0 0 0.0175"/>
+        <body name="tete" pos="0 0 0.035">
+          <joint name="cou_lacet" axis="0 0 1" range="-90 90"/>
+          <geom name="tete" type="box" size="0.035 0.04 0.03" pos="0.005 0 0.03" mass="0.04" rgba="0.95 0.95 0.95 1"/>
+        </body>
+      </body>
+
+      <!-- ===== Jambe gauche ===== -->
+      <body name="hanche_lacet_G" pos="0 0.04 -0.04">
+        <joint name="hanche_lacet_G" axis="0 0 1" range="-45 60"/>
+        <geom name="srv_roulis_G" class="servo_axeX" pos="0 0 -0.012"/>
+        <body name="hanche_roulis_G" pos="0 0 -0.018">
+          <joint name="hanche_roulis_G" axis="1 0 0" range="-20 40"/>
+          <geom name="srv_tangage_G" class="servo_axeY"/>
+          <body name="cuisse_G">
+            <joint name="hanche_tangage_G" axis="0 1 0" range="-110 30"/>
+            <geom name="cuisse_G" class="seg" fromto="0 0 0  0 0 -0.065"/>
+            <geom name="srv_genou_G" class="servo_axeY_vertical" pos="0 0 -0.0425"/>
+            <body name="tibia_G" pos="0 0 -0.065">
+              <joint name="genou_G" axis="0 1 0" range="-10 155"/>
+              <geom name="tibia_G" class="seg" fromto="0 0 0  0 0 -0.065"/>
+              <geom name="srv_cheville_G" class="servo_axeY_vertical" pos="0 0 -0.030"/>
+              <body name="pied_G" pos="0 0 -0.065">
+                <joint name="cheville_G" axis="0 1 0" range="-70 70"/>
+                <geom name="pied_G" type="box" size="0.025 0.025 0.005" pos="0 0 -0.011" mass="0.03" rgba="0.2 0.2 0.2 1"/>
+                <site name="pied_G" pos="0 0 -0.016"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ===== Jambe droite (miroir : Y négatif, roulis inversé) ===== -->
+      <body name="hanche_lacet_D" pos="0 -0.04 -0.04">
+        <joint name="hanche_lacet_D" axis="0 0 1" range="-60 45"/>
+        <geom name="srv_roulis_D" class="servo_axeX" pos="0 0 -0.012"/>
+        <body name="hanche_roulis_D" pos="0 0 -0.018">
+          <joint name="hanche_roulis_D" axis="1 0 0" range="-40 20"/>
+          <geom name="srv_tangage_D" class="servo_axeY"/>
+          <body name="cuisse_D">
+            <joint name="hanche_tangage_D" axis="0 1 0" range="-110 30"/>
+            <geom name="cuisse_D" class="seg" fromto="0 0 0  0 0 -0.065"/>
+            <geom name="srv_genou_D" class="servo_axeY_vertical" pos="0 0 -0.0425"/>
+            <body name="tibia_D" pos="0 0 -0.065">
+              <joint name="genou_D" axis="0 1 0" range="-10 155"/>
+              <geom name="tibia_D" class="seg" fromto="0 0 0  0 0 -0.065"/>
+              <geom name="srv_cheville_D" class="servo_axeY_vertical" pos="0 0 -0.030"/>
+              <body name="pied_D" pos="0 0 -0.065">
+                <joint name="cheville_D" axis="0 1 0" range="-70 70"/>
+                <geom name="pied_D" type="box" size="0.025 0.025 0.005" pos="0 0 -0.011" mass="0.03" rgba="0.2 0.2 0.2 1"/>
+                <site name="pied_D" pos="0 0 -0.016"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- Même ordre que les joints : action[i] <-> joint i -->
+  <actuator>
+    <position name="cou_tangage"      joint="cou_tangage"/>
+    <position name="cou_lacet"        joint="cou_lacet"/>
+
+    <position name="hanche_lacet_G"   joint="hanche_lacet_G"/>
+    <position name="hanche_roulis_G"  joint="hanche_roulis_G"/>
+    <position name="hanche_tangage_G" joint="hanche_tangage_G"/>
+    <position name="genou_G"          joint="genou_G"/>
+    <position name="cheville_G"       joint="cheville_G"/>
+
+    <position name="hanche_lacet_D"   joint="hanche_lacet_D"/>
+    <position name="hanche_roulis_D"  joint="hanche_roulis_D"/>
+    <position name="hanche_tangage_D" joint="hanche_tangage_D"/>
+    <position name="genou_D"          joint="genou_D"/>
+    <position name="cheville_D"       joint="cheville_D"/>
+  </actuator>
+
+  <sensor>
+    <gyro name="gyro" site="imu"/>
+    <accelerometer name="accel" site="imu"/>
+    <framequat name="quat" objtype="site" objname="imu"/>
+  </sensor>
+
+  <!-- qpos = [x y z  qw qx qy qz] + 12 joints (cou_tangage, cou_lacet, jambe G x5, jambe D x5) -->
+  <keyframe>
+    <key name="debout" qpos="0 0 0.204  1 0 0 0   0 0   0 0 0 0 0   0 0 0 0 0"/>
+    <key name="ventre" qpos="0 0 0.07   0.7071 0 0.7071 0   0 0   0 0 0 0 0   0 0 0 0 0"/>
+    <key name="dos"    qpos="0 0 0.07   0.7071 0 -0.7071 0  0 0   0 0 0 0 0   0 0 0 0 0"/>
+    <!-- poses déjà posées au sol (calculées depuis POSE_GENOUX / POSE_DEMI_CHEVALIER de getup_env.py).
+         ctrl = consignes des servos, pour que le robot tienne la pose quand on charge la key -->
+    <key name="genoux"
+         qpos="0 0 0.1204  0.9974 0 -0.0722 0   -0.0003 0   0 0 -0.5224 2.2336 1.1542   0 0 -0.5224 2.2336 1.1542"
+         ctrl="0 0   0 0 -0.5236 2.4435 1.2217   0 0 -0.5236 2.4435 1.2217"/>
+    <key name="demi_chevalier"
+         qpos="0 0 0.1260  0.9922 0.0930 -0.0836 -0.0015   -0.0007 0   0.0050 -0.1837 -1.5975 1.7546 0.0080   -0.0055 -0.0060 -0.4932 2.2350 1.1730"
+         ctrl="0 0   0 -0.1745 -1.5708 1.7453 0   0 0 -0.5236 2.4435 1.2217"/>
+  </keyframe>
+</mujoco>

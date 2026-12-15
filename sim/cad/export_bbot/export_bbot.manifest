@@ -1,0 +1,10 @@
+{
+    "autodeskProduct": "Fusion360",
+    "type": "script",
+    "author": "Bbot",
+    "description": {
+        "": "Export du Bbot pour la simulation MuJoCo (STL + liaisons + groupes rigides)"
+    },
+    "supportedOS": "windows|mac",
+    "editEnabled": true
+}

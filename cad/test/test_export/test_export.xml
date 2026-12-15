@@ -1,0 +1,20 @@
+<mujoco model="test_export">
+    <compiler angle="radian" />
+    <asset>
+        <mesh name="torse-v2" file="meshes/torse-v2.stl" scale="0.001 0.001 0.001" />
+        <mesh name="Jambe-v2" file="meshes/Jambe-v2.stl" scale="0.001 0.001 0.001" />
+    </asset>
+    <worldbody>
+        <light directional="true" pos="-0.5 0.5 3" dir="0 0 -1" />
+        <geom pos="0 0 0" size="1 1 1" type="plane" rgba="1 0.83 0.61 0.5" />
+        <body name="torse-v2" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+            <geom name="torse-v2_geom" type="mesh" mesh="torse-v2" pos="0 0 0" euler="0 0 0" />
+            <inertial mass="0.028619999999999993" pos="0.0 0.0 0.014999999999999998" fullinertia="4.292999999999999e-06 4.292999999999999e-06 4.2929999999999985e-06 0.0 0.0 -7.531752999057062e-22" />
+            <body name="Jambe-v2" pos="0.0 0.0 0.0" euler="-0.0 0.0 -0.0">
+                <joint name="torse-v2_test" type="hinge" axis="1.0 0.0 0.0" pos="0.0 0.015 0.0" />
+                <geom name="Jambe-v2_geom" type="mesh" mesh="Jambe-v2" pos="0 0 0" euler="0 0 0" />
+                <inertial mass="0.02862" pos="0.0 0.0 -0.014999999999999998" fullinertia="4.293000000000001e-06 4.293000000000001e-06 4.292999999999999e-06 0.0 0.0 0.0" />
+            </body>
+        </body>
+    </worldbody>
+</mujoco>
