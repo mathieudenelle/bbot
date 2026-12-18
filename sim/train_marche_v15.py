@@ -20,6 +20,8 @@ Garde-fous :
   - curriculum de commande et montée de la randomisation gérés dans l'environnement
 
 Usage (depuis sim/) :
+  # v16 : servo réel (modèle BAM mesuré au banc), reprise du meilleur v15
+  python train_marche_v15.py --env v16 --envs 16 --resume runs/marche_v15/ppo_90000000_steps.zip --steps 30000000 --lr 1e-4 --out runs/marche_v16
   # affiner v14b (80 M) : 30 M pas de plus, LR réduit
   python train_marche_v15.py --envs 16 --resume runs/marche_v14b/ppo_80000000_steps.zip --steps 30000000 --lr 1e-4
   (--std 0.12 relance l'exploration mais, testé le 14/12, ralentit la marche au début de la reprise :
@@ -172,11 +174,15 @@ if __name__ == "__main__":   # OBLIGATOIRE sous Windows (sous-processus)
     ap.add_argument("--lr", type=float, default=2e-4, help="learning rate de départ")
     ap.add_argument("--std", type=float, default=None, help="reprise : relancer l'exploration à cet écart-type")
     ap.add_argument("--niveau_poussee", type=float, default=0.5, help="curriculum de poussées au départ (0-1)")
+    ap.add_argument("--env", default="v15", choices=["v15", "v16"],
+                    help="v16 = v15 avec le servo STS3215 mesuré au banc (marche_env_v16.py)")
     args = ap.parse_args()
     LR0 = args.lr
+    import importlib
+    MarcheEnv = importlib.import_module("marche_env_" + args.env).MarcheEnv
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "env.txt"), "w", encoding="utf-8") as f:
-        f.write("marche_env_v15\n")          # lu par eval_marche / voir_marche / piloter
+        f.write(f"marche_env_{args.env}\n")  # lu par eval_marche / voir_marche / piloter
     nom_run = os.path.basename(os.path.normpath(args.out))
 
     deja = 0

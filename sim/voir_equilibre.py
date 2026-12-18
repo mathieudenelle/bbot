@@ -14,6 +14,7 @@ Le texte affiche la force, le mode, et « PAS » quand un pied est levé de plus
 Aucune aide (« petites roues ») n'est active ici : c'est le robot seul.
 
 Usage (depuis sim/) :
+  python voir_equilibre.py --run runs/equilibre_v7c --pas 98000000   # meilleur modèle (poussées 3-8 N)
   python voir_equilibre.py                                        # v6 à 46 M (le pas appris sur robot parfait)
   python voir_equilibre.py --run runs/equilibre_v6 --pas 70000000
   python voir_equilibre.py --run runs/equilibre_v3 --pas 30000000 # pour comparer (pas de pas)
@@ -49,7 +50,8 @@ class Vue:
         self.mu, self.sd = vn.obs_rms.mean, np.sqrt(vn.obs_rms.var + vn.epsilon)
         print(f"{z}  ({nom_env})")
         kw = dict(dr=False, poussees_auto=False)
-        if nom_env in ("equilibre_env_v5", "equilibre_env_v6"):
+        if nom_env in ("equilibre_env_v5", "equilibre_env_v6", "equilibre_env_v7", "equilibre_env_v7b",
+                       "equilibre_env_v7c", "equilibre_env_v8"):
             kw["aide"] = 0.0
         self.env = self.M.MarcheEnv(**kw)
         self.force, self.auto, self.reel, self.ralenti, self.pause = 5.0, False, False, False, False

@@ -35,10 +35,10 @@ ETAPES = [
     # poussées {pas: angle en degrés dans le repère du robot, 0 = vers l'avant}
     ("01-sans-apprentissage", "marche_env_v15", "MarcheEnv", None, {}, {"cmd": (0.12, 0, 0)}, 150, {}),
     ("02-relevage", "getup_env", "GetupEnv", "runs/getup_zero_c/final.zip", {}, {"depart": "dos"}, 350, {}),
-    ("03-marche", "marche_env_v15", "MarcheEnv", "runs/marche_v15/best_model.zip", {}, {"cmd": (0.12, 0, 0)},
+    ("03-marche", "marche_env_v16", "MarcheEnv", "runs/marche_v16/ppo_106000000_steps.zip", {}, {"cmd": (0.12, 0, 0)},
      400, {}),
-    ("04-equilibre-poussees", "equilibre_env_v6", "MarcheEnv", "runs/equilibre_v6/ppo_46000000_steps.zip",
-     dict(dr=False, poussees_auto=False, aide=0.0), None, 400, {100: 0.0, 220: 180.0, 330: 90.0}),
+    ("04-equilibre-poussees", "equilibre_env_v8", "MarcheEnv", "runs/equilibre_v8/ppo_110000016_steps.zip",
+     dict(dr=False, poussees_auto=False), None, 450, {90: 0.0, 190: 180.0, 290: 90.0, 380: 270.0}),
 ]
 
 
@@ -131,7 +131,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("Usage")[0])
     ap.add_argument("--sortie", default="videos")
     ap.add_argument("--etapes", nargs="*", help="noms des étapes à filmer (toutes par défaut)")
-    ap.add_argument("--force", type=float, default=3.0, help="force des poussées en N (3 N : tient ; 4-5 N : tombe)")
+    ap.add_argument("--force", type=float, default=5.0, help="force des poussées en N (v8 : 100 %% jusqu'à 6 N)")
     ap.add_argument("--ffmpeg", default=None)
     args = ap.parse_args()
 

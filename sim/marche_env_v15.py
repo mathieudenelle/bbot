@@ -137,6 +137,13 @@ class MarcheEnv(V14.MarcheEnv):
         a[self.i_jambes] = np.asarray(action, dtype=np.float64).reshape(-1)
         return self._step12(a)
 
+    def physique(self):
+        """Les G.DECIM pas physiques d'un pas de contrôle (surchargé par v16 : servo réel)."""
+        self.f_choc = 0.0
+        for _ in range(G.DECIM):
+            mujoco.mj_step(self.m, self.d)
+            self.f_choc = max(self.f_choc, self.force_interdite())
+
     def _step12(self, action):
         """Même pas que marche_env_v13.MarcheEnv.step, sauf : amp en rattrapage, commande virtuelle, poussées."""
         action = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
@@ -163,10 +170,7 @@ class MarcheEnv(V14.MarcheEnv):
 
         self.appliquer_poussees()
 
-        self.f_choc = 0.0
-        for _ in range(G.DECIM):
-            mujoco.mj_step(self.m, self.d)
-            self.f_choc = max(self.f_choc, self.force_interdite())
+        self.physique()
         self.t += 1
         g_imu, w_imu = self.imu()
         self.w_moy += K_MOY_GYRO * (w_imu[2] - self.w_moy)

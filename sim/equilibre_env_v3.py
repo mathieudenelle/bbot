@@ -138,10 +138,7 @@ class MarcheEnv(V14.MarcheEnv):
             self.d.xfrc_applied[self.torse, :3] = self.poussee if self.poussee_pas > 0 else 0.0
             self.poussee_pas = max(0, self.poussee_pas - 1)
 
-        self.f_choc = 0.0
-        for _ in range(G.DECIM):
-            mujoco.mj_step(self.m, self.d)
-            self.f_choc = max(self.f_choc, self.force_interdite())
+        self.physique()
         self.t += 1
         self.pas_total += 1
 
@@ -162,6 +159,13 @@ class MarcheEnv(V14.MarcheEnv):
         if self.render_mode == "human":
             self.render()
         return self._obs(), reward, terminated, truncated, info
+
+    def physique(self):
+        """Les G.DECIM pas physiques de 2 ms d'un pas de commande (remplacé en v7c pour la latence fine)."""
+        self.f_choc = 0.0
+        for _ in range(G.DECIM):
+            mujoco.mj_step(self.m, self.d)
+            self.f_choc = max(self.f_choc, self.force_interdite())
 
     def maj_curriculum(self, tombe):
         if self.fixe is not None:

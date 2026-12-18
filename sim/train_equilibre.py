@@ -19,7 +19,26 @@ TEST tous les 2 M pas, sans puis avec randomisation (robot, latence, IMU) :
     immobile (vitesse < 5 cm/s) 3 s après.
 Score = part des essais réussis. « détail » = réussite pour 0 N puis pour chaque force.
 
+  --env v7          : equilibre_env_v7.py = v6 + CRITIQUE PRIVILÉGIÉ (acteur-critique asymétrique, politique_asym.py)
+                      + historique de 3 trames pour l'acteur + impulsions 1-8 N sans curriculum + petites forces
+                      continues tête/pieds. Départ de zéro (obs 160, incompatible avec les anciens runs).
+
+  --env v7b         : equilibre_env_v7b.py = v7 avec 60 % des impulsions dans l'axe avant/arrière du robot ;
+                      se reprend depuis un modèle v7 (même observation). En reprise v7/v7b : PAS d'aide et
+                      randomisation complète (le calendrier compte depuis le début du run d'origine).
+
+  --env v7c         : equilibre_env_v7c.py = v7b avec une latence réaliste au pas physique (0-14 ms + gigue,
+                      au lieu de 0/20/40 ms) ; se reprend depuis un modèle v7/v7b.
+
+  --env v8          : equilibre_env_v8.py = v7c avec l'actionneur STS3215 12 V MESURÉ au banc (modèle BAM :
+                      kp 73, couple 6,4 N·m, armature 0,028, f.c.é.m., limiteur 4,94 rad/s, délai firmware 4 ms) ;
+                      se reprend depuis un modèle v7/v7b/v7c.
+
 Usage (depuis sim/) :
+  python train_equilibre.py --envs 16 --env v8 --resume runs/equilibre_v7c/ppo_98000000_steps.zip --steps 30000000 --lr 2e-4 --out runs/equilibre_v8
+  python train_equilibre.py --envs 16 --env v7c --resume runs/equilibre_v7b/best_model.zip --steps 30000000 --lr 2e-4 --out runs/equilibre_v7c
+  python train_equilibre.py --envs 16 --env v7b --resume runs/equilibre_v7/ppo_52000000_steps.zip --steps 30000000 --lr 1e-4 --std 0.15 --out runs/equilibre_v7b
+  python train_equilibre.py --envs 16 --env v7 --steps 80000000 --out runs/equilibre_v7    # v7, de zéro
   python train_equilibre.py --envs 16 --resume runs/equilibre_v3/ppo_30000000_steps.zip --steps 40000000 --lr 1e-4 --std 0.12
                                                               # v6 en partant de v3 (sait déjà tenir immobile)
   python train_equilibre.py --envs 16 --env v5 --resume runs/equilibre_v3/ppo_30000000_steps.zip --steps 30000000 --lr 1e-4 --std 0.12 --out runs/equilibre_v5
@@ -51,6 +70,7 @@ DERIVE_MAX = 0.05         # m : déplacement max en 10 s sans poussée
 
 
 LR0 = 2e-4                             # remplacé par --lr
+THREADS_MAJ = 4                        # remplacé par --threads_maj
 
 
 def lr(progress_remaining):            # 1 -> 0 au fil du run
@@ -74,7 +94,11 @@ class Journal(BaseCallback):
                     self.n["_" + k] = self.n.get("_" + k, 0) + 1
         return True
 
+    def _on_rollout_start(self):
+        torch.set_num_threads(1)               # collecte : les cœurs aux 16 environnements
+
     def _on_rollout_end(self):
+        torch.set_num_threads(THREADS_MAJ)     # mise à jour du réseau : environnements à l'arrêt, PyTorch prend les cœurs
         for k in self.s:
             nom = f"curriculum/{k[1:]}" if k.startswith("_") else f"rew/{k}"
             self.logger.record(nom, self.s[k] / self.n[k])
@@ -191,7 +215,7 @@ if __name__ == "__main__":   # OBLIGATOIRE sous Windows (sous-processus)
     ap.add_argument("--steps", type=int, default=30_000_000)
     ap.add_argument("--envs", type=int, default=8)
     ap.add_argument("--out", default="runs/equilibre_v6")
-    ap.add_argument("--env", default="v6", choices=["v2", "v3", "v4", "v5", "v6"])
+    ap.add_argument("--env", default="v6", choices=["v2", "v3", "v4", "v5", "v6", "v7", "v7b", "v7c", "v8"])
     ap.add_argument("--sans_guide", action="store_true", help="v3 : sans la récompense du point de capture")
     ap.add_argument("--resume", default=None)
     ap.add_argument("--test_tous_les", type=int, default=2_000_000)
@@ -199,11 +223,13 @@ if __name__ == "__main__":   # OBLIGATOIRE sous Windows (sous-processus)
     ap.add_argument("--lambda_sym", type=float, default=None, help="poids de la perte miroir (défaut 1 ; 0 = sans)")
     ap.add_argument("--lambda_sym_v", type=float, default=None, help="poids miroir de la valeur (défaut 0,5)")
     ap.add_argument("--lr", type=float, default=2e-4, help="learning rate de départ")
+    ap.add_argument("--threads_maj", type=int, default=4, help="threads PyTorch pendant la mise à jour du réseau")
     ap.add_argument("--std", type=float, default=None, help="reprise : relancer l'exploration à cet écart-type")
     ap.add_argument("--niveau_poussee", type=float, default=0.0, help="curriculum de poussées au départ (0 = 3 N, 1 = 10 N)")
     ap.add_argument("--sans_regul", action="store_true", help="retire douceur / effort de la récompense")
     args = ap.parse_args()
     LR0 = args.lr
+    THREADS_MAJ = args.threads_maj
     import importlib
     module_env = "equilibre_env_" + args.env
     MarcheEnv = importlib.import_module(module_env).MarcheEnv
@@ -217,11 +243,17 @@ if __name__ == "__main__":   # OBLIGATOIRE sous Windows (sous-processus)
         import re
         m = re.search(r"ppo_(\d+)_steps", args.resume)
         deja = int(m.group(1)) if m else 0
+        if not m:                            # best_model.zip / final.zip : lire le compteur dans le modèle
+            from stable_baselines3.common.save_util import load_from_zip_file
+            donnees, _, _ = load_from_zip_file(args.resume, device="cpu",
+                                               custom_objects={"learning_rate": 0.0, "lr_schedule": lambda _: 0.0})
+            deja = int(donnees.get("num_timesteps", 0))
     # reprise : la randomisation et le curriculum repartent où ils en étaient
     env_kwargs = dict(pas_total=deja // args.envs, niveau=1.0 if deja else 0.5, n_envs=args.envs,
                       niveau_poussee=args.niveau_poussee,
-                      **(dict(guide=not args.sans_guide) if args.env in ("v3", "v4", "v5", "v6") else dict(regul=not args.sans_regul)),
-                      **(dict(pas_debut_aide=deja) if args.env in ("v5", "v6") else {}))
+                      **(dict(guide=not args.sans_guide) if args.env in ("v3", "v4", "v5", "v6", "v7", "v7b", "v7c", "v8") else dict(regul=not args.sans_regul)),
+                      **(dict(pas_debut_aide=deja) if args.env in ("v5", "v6") else {}),
+                      **(dict(pas_debut_aide=0) if args.env in ("v7", "v7b", "v7c", "v8") else {}))
     venv = make_vec_env(MarcheEnv, n_envs=args.envs, seed=0, vec_env_cls=SubprocVecEnv,
                         env_kwargs=env_kwargs)
 
@@ -249,12 +281,16 @@ if __name__ == "__main__":   # OBLIGATOIRE sous Windows (sous-processus)
     else:
         venv = VecNormalize(venv, norm_obs=True, norm_reward=True, clip_obs=10.0, gamma=0.99)
         symetriser_normalisation(venv)
+        politique, archi, extra = PolitiqueSym, dict(pi=[256, 128], vf=[256, 128]), {}
+        if args.env in ("v7", "v7b", "v7c", "v8"): # acteur-critique asymétrique : critique plus large, voit tout
+            from politique_asym import PolitiqueAsym, N_ACTEUR
+            politique, archi, extra = PolitiqueAsym, dict(pi=[256, 128], vf=[512, 256]), dict(n_acteur=N_ACTEUR)
         model = PPO(
-            PolitiqueSym, venv,
+            politique, venv,
             n_steps=512, batch_size=1024, n_epochs=5,
             learning_rate=lr, gamma=0.99, gae_lambda=0.95, clip_range=0.2,
             ent_coef=0.0, max_grad_norm=1.0, target_kl=0.02,
-            policy_kwargs=dict(net_arch=dict(pi=[256, 128], vf=[256, 128]),
+            policy_kwargs=dict(net_arch=archi, **extra,
                                activation_fn=torch.nn.ELU, log_std_init=-1.0,
                                lambda_sym=1.0 if args.lambda_sym is None else args.lambda_sym,
                                lambda_sym_v=0.5 if args.lambda_sym_v is None else args.lambda_sym_v,
