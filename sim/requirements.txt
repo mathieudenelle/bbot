@@ -1,0 +1,9 @@
+# Simulation et entraînement Bbot (testé : mujoco 3.3 / 4.0, stable-baselines3 2.9, gymnasium 1.0, torch 2.x CPU)
+mujoco>=3.3
+gymnasium>=1.0
+stable-baselines3>=2.4
+torch>=2.2
+numpy
+tensorboard
+pyserial            # banc_servo.py (servos réels)
+feetech-servo-sdk   # banc_servo.py

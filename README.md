@@ -18,7 +18,7 @@ It is inspired by small robots such as the Disney BDX and the Open Duck Mini.
 | CAD | Fusion 360, PETG parts, TPU soles |
 | Budget | 300 to 400 € |
 
-## Status (18/12/2026)
+## Status (19/12/2026)
 
 - **CAD**: both legs done; the first leg is printed and assembled. Torso in progress.
 - **Servo bench**: one STS3215 measured on a test bench (`sim/banc_servo.py`, data in `sim/banc/`).
@@ -34,6 +34,8 @@ It is inspired by small robots such as the Disney BDX and the Open Duck Mini.
   no fall without pushes; remaining weak point: pushes during fast or sideways walking.
 - **Rough terrain** (`playground.py`): the flat-ground walking policy handles a 3° slope and 0.5 cm steps,
   but stops at 6° and falls at 1 cm. Next: terrain curriculum.
+- **Getting up v2** (`getup_env_v2.py`, `train_getup_v2.py`, 19/12/2026): retrained from scratch with the real servo
+  model, on the training server (`serveur/`). See [Getting up v2](#getting-up-v2) below.
 
 ## Simulation progress
 
@@ -45,6 +47,40 @@ It is inspired by small robots such as the Disney BDX and the Open Duck Mini.
 
 Regenerate these videos and images with `python sim\rendu_videos.py` (needs ffmpeg).
 Training checkpoints (`sim/runs/`, ~800 MB) are not in the repository.
+
+## Getting up v2
+
+The first get-up policy (`getup_env.py`) was trained with an estimated servo (kp 25, 2.2 N·m, whole 20 ms delays)
+and used the neck as a lever. Version 2 starts from scratch with everything learned since, plus ideas from three
+recent papers:
+
+| | Where it comes from |
+|---|---|
+| Measured STS3215 model (BAM), 4–14 ms latency, physical randomisation (voltage, hot motor, gains, inertia, friction, masses, floor, calibration) | servo bench, balance v8 / walking v16 |
+| Neck fixed in its rest pose, 10 leg actions | design decision (14/12) |
+| Action = joint-target **velocity** (target += a·v_max·20 ms, kept within 0.2 rad of the measured angle): smooth by construction | FRASA (Rhoban, 2024) |
+| **Vertical help** on the torso (60 % of the weight) only once the torso is fairly upright, −5 % per successful get-up down to 0 | HoST (RSS 2025), like the balance "training wheels" |
+| **Speed bound** β: 4 rad/s at the start, −0.01 per success down to 2.4 rad/s, so the final motion is calm | HoST action rescaler |
+| Weak regularisation first (discover a way up), strong later (smooth, low torque) | HumanUP (RSS 2025) two-stage idea |
+| Starts: on the back, front, side, any orientation, a real fall from standing (push), and 10 % standing | FRASA, HoST, HumanUP |
+| Asymmetric actor-critic (actor: 3 noisy frames; critic: true height, torso speed, feet, contacts, help, robot draw) | balance v7 |
+| Left/right mirror preference and symmetric normalisation | walking v14 |
+| Safety for the real robot: head/torso impact penalty above 15 N, torque above 3 N·m (heating), power, hips near neutral | earlier get-up runs |
+
+Success = standing (torso at 90 % of the rest height, upright, both feet flat, still) for 0.5 s within 8 s.
+Every 5 M steps the run is tested without help on 20 nominal and 20 randomised falls (`tests.txt`, TensorBoard `test/*`).
+
+```bash
+# on the server (see serveur/README.md)
+bash serveur/installer.sh
+bash serveur/lancer_getup_v2.sh          # 100 M steps, 2 environments per core, in tmux
+```
+
+```powershell
+# on the laptop, after copying sim/runs/getup_v2 back
+python voir_getup_v2.py --zip runs/getup_v2/best_model.zip
+python eval_getup_v2.py --zip runs/getup_v2/best_model.zip
+```
 
 ## Electrical architecture
 
@@ -63,7 +99,10 @@ Raspberry Pi ─ I2C / SPI ─ BNO085 IMU
 - `sim/proto_v2.xml` … `proto_v5.xml`, `jambes*.xml`: successive simulation models.
 - Real servo: `banc_servo.py` (bench: configuration, step responses, load tests), `banc/` (measurements),
   `servo_sts3215.py` (shared actuator model).
-- Getting up: `getup_env.py`, `train.py`, `eval_getup.py`, `live_getup.py`, `pose_editor.py`, `sequence.py`.
+- Getting up v2 (real servo, from scratch): `getup_env_v2.py`, `train_getup_v2.py`, `eval_getup_v2.py`,
+  `voir_getup_v2.py`. Training server setup and launch: `serveur/` (`installer.sh`, `lancer_getup_v2.sh`, README).
+- Getting up v1 (estimated servo): `getup_env.py`, `train.py`, `eval_getup.py`, `live_getup.py`, `pose_editor.py`,
+  `sequence.py`.
 - Walking: `marche_env*.py` (v16 = real servo), `train_marche*.py`, `eval_marche.py`, `voir_marche.py`,
   `piloter.py` (keyboard or gamepad), `politique_sym.py` (left/right symmetry preference), `choix_env.py`.
 - Balance under pushes: `equilibre_env*.py` (v8 = real servo), `train_equilibre.py`, `eval_equilibre.py`,
@@ -74,7 +113,7 @@ Raspberry Pi ─ I2C / SPI ─ BNO085 IMU
 - Self-collision checks on the exact CAD meshes: `collisions.py`, `voir_collisions.py`, `rapport_collisions.py`.
 - Videos for the portfolio: `rendu_videos.py`.
 
-Scripts and comments are in French. Run them from `sim/`, for example:
+Python packages: `sim/requirements.txt`. Scripts and comments are in French. Run them from `sim/`, for example:
 
 ```powershell
 cd sim
@@ -89,3 +128,4 @@ python piloter.py --run runs/marche_v16
 2. Print the pelvis and check the joint ranges on the real parts.
 3. Measure the real IMU noise and latency, then run the policies on the Raspberry Pi (numpy inference).
 4. Train walking on rough terrain (curriculum).
+5. Finish get-up v2 on the server, then write the on-robot supervisor (balance / walking / get-up).
