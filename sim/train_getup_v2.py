@@ -91,9 +91,17 @@ class Journal(BaseCallback):
 
     def _on_rollout_start(self):
         torch.set_num_threads(1)               # collecte : les cœurs aux environnements
+        t = time.time()
+        if getattr(self, "_t_fin", None):      # durée de la mise à jour précédente du réseau
+            self.logger.record("temps/maj_s", t - self._t_fin)
+            print(f"[temps] collecte {self._t_collecte:.1f} s, mise à jour {t - self._t_fin:.1f} s", flush=True)
+        self._t_debut = t
 
     def _on_rollout_end(self):
         torch.set_num_threads(THREADS_MAJ)     # mise à jour du réseau : PyTorch prend les cœurs
+        self._t_fin = time.time()
+        self._t_collecte = self._t_fin - self._t_debut
+        self.logger.record("temps/collecte_s", self._t_collecte)
         for k in self.s:
             self.logger.record(k, self.s[k] / self.n[k])
         pol = self.model.policy

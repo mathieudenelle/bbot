@@ -155,6 +155,83 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
         self._hist = None
         self.f_aide = 0.0
         self.choc_max = 0.0
+        self.adr_gyro = int(m.sensor_adr[m.sensor("gyro").id])
+        self.qadr_j, self.dadr_j = self.qadr[self.i_jambes], self.dadr[self.i_jambes]
+        self.paire_interdite = np.zeros((m.ngeom, m.ngeom), bool)     # (sol, tête ou torse), dans les deux sens
+        for gi in self.interdits:
+            self.paire_interdite[self.sol, gi] = self.paire_interdite[gi, self.sol] = True
+        self.q_repos_j = self.q_repos[self.i_jambes].copy()
+        self._ct = None                                       # contacts du pas courant (cache)
+
+    # ------------------------------------------------------------------ accès rapides (optimisation)
+    def gyro(self):
+        a = self.adr_gyro
+        return self.d.sensordata[a:a + 3].copy()
+
+    def contacts(self):
+        """Contacts avec le sol du pas courant, calculés une fois : pied G, pied D, torse, tête, torse ou tête."""
+        if self._ct is None:
+            n = self.d.ncon
+            if n == 0:
+                self._ct = (0.0, 0.0, 0.0, 0.0, 0.0)
+            else:
+                g = self.d.contact.geom[:n]
+                sol = (g == self.sol).any(axis=1)
+                autre = np.where(g[:, 0] == self.sol, g[:, 1], g[:, 0])[sol]
+                pg, pd = self.pied_geoms
+                self._ct = (float((autre == pg).any()), float((autre == pd).any()),
+                            float((autre == self.torse_geom).any()), float((autre == self.tete).any()),
+                            float(self.masque_interdit[autre].any()))
+        return self._ct
+
+    def contact_sol(self, geom):
+        c = self.contacts()
+        return {self.pied_geoms[0]: c[0], self.pied_geoms[1]: c[1], self.torse_geom: c[2], self.tete: c[3]}[geom]
+
+    def pieds_au_sol(self):
+        c = self.contacts()
+        return int(c[0] + c[1])
+
+    def appui_interdit(self):
+        return self.contacts()[4] if self.d.qpos[2] <= 0.16 else 0.0
+
+    def force_interdite_rapide(self):
+        """= GetupEnv.force_interdite (force normale max sol <-> tête/torse), sans recopie des tableaux."""
+        d = self.d
+        n = d.ncon
+        g = d.contact.geom[:n]
+        cand = np.flatnonzero(self.paire_interdite[g[:, 0], g[:, 1]])
+        best = 0.0
+        for i in cand:
+            mujoco.mj_contactForce(self.m, d, int(i), self.f6)
+            if self.f6[0] > best:
+                best = self.f6[0]
+        return float(best)
+
+    def physique_rapide(self):
+        """= ServoReel.physique_servo (latence, gigue, limiteur de vitesse firmware), en moins d'appels numpy."""
+        d, m = self.d, self.m
+        nouvelle = d.ctrl.copy()
+        k = self.k_delai
+        if self.p_gigue and self.np_random.random() < self.p_gigue:
+            k += int(self.np_random.integers(0, S.GIGUE_MAX + 1))
+        k = min(k, S.DELAI_MAX)
+        pas_max = self.vmax * m.opt.timestep
+        lisse = self.ctrl_lisse
+        self.f_choc = 0.0
+        for j in range(G.DECIM):
+            cible = self.ctrl_prec if j < k else nouvelle
+            np.clip(cible - lisse, -pas_max, pas_max, out=self._tmp)
+            lisse += self._tmp
+            d.ctrl[:] = lisse
+            mujoco.mj_step(m, d)
+            if d.ncon and d.qpos[2] <= 0.16:                  # tête/torse ne peuvent toucher que torse bas
+                f = self.force_interdite_rapide()
+                if f > self.f_choc:
+                    self.f_choc = f
+        d.ctrl[:] = nouvelle
+        self.ctrl_prec = nouvelle
+        self._ct = None
 
     # ------------------------------------------------------------------ calendrier
     def pas_global(self):
@@ -242,60 +319,85 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
             self.a_filtree = self.a_prec.copy()
         self.f_aide = 0.0
         self.tirer_delai(self.dr)
+        self._robot = self._robot_tire()
+        self._buf = np.zeros(N_TOTAL, np.float32)
+        self._t_trame = np.zeros(N_TRAME)
+        self._tmp = np.zeros(self.nu)
+        self._ct = None
         self._hist = None
         self.q_offset_j = self.q_offset[self.i_jambes] if self.dr else np.zeros(10)
         return self._obs(), {"depart": depart}
 
     # ------------------------------------------------------------------ observation
     def _trame(self):
-        g, w = self.gravite_projetee(), self.gyro()
-        q, dq = self.q()[self.i_jambes], self.dq()[self.i_jambes]
+        d = self.d
+        g = self.gravite_projetee()
+        w = self.gyro()
+        q, dq = d.qpos[self.qadr_j], d.qvel[self.dadr_j]
         if self.dr:
             r = self.np_random
             g = g + r.normal(0, BRUIT["gravite"], 3)
             w = w + r.normal(0, BRUIT["gyro"], 3)
             q = q + self.q_offset_j + r.normal(0, BRUIT["q"], 10)
             dq = dq + r.normal(0, BRUIT["dq"], 10)
-        return np.concatenate([g, 0.25 * w, q, 0.05 * dq, self.q_des - q, self.a_prec])
+        t = self._t_trame
+        t[0:3], t[3:6], t[6:16], t[16:26] = g, 0.25 * w, q, 0.05 * dq
+        t[26:36] = self.q_des - q
+        t[36:46] = self.a_prec
+        return t
 
     def _obs(self):
+        """[ trame t | trame t-1 | trame t-2 | beta | privilégié ], dans un tampon préalloué."""
+        o = self._buf
         trame = self._trame()
         if self._hist is None:
-            self._hist = [trame] * N_HIST
+            for k in range(N_HIST):
+                o[k * N_TRAME:(k + 1) * N_TRAME] = trame
+            self._hist = True
         else:
-            self._hist = [trame] + self._hist[:-1]
-        return np.concatenate(self._hist + [[self.beta], self.obs_privilegiee()]).astype(np.float32)
+            o[N_TRAME:N_HIST * N_TRAME] = o[0:(N_HIST - 1) * N_TRAME].copy()
+            o[0:N_TRAME] = trame
+        o[N_HIST * N_TRAME] = self.beta
+        self.obs_privilegiee(o[N_ACTEUR:])
+        return o.copy()
 
-    def contact_sol(self, geom):
-        n = self.d.ncon
-        if n == 0:
-            return 0.0
-        gg = self.d.contact.geom[:n]
-        return float((((gg[:, 0] == geom) & (gg[:, 1] == self.sol))
-                      | ((gg[:, 1] == geom) & (gg[:, 0] == self.sol))).any())
+    def _robot_tire(self):
+        m, n = self.m, self.nominal
+        return np.array([np.mean(m.actuator_gainprm[:, 0]) / np.mean(n["kp"]) - 1,
+                         np.mean(self.tau_max) / np.mean(self.tau_nominal) - 1,
+                         m.geom_friction[self.sol, 0] / n["friction"][self.sol] - 1,
+                         m.body_subtreemass[self.torse] / self.masse_totale - 1,
+                         self.k_delai / 10.0])
 
-    def obs_privilegiee(self):
-        d, m = self.d, self.m
-        R = d.xmat[self.torse].reshape(3, 3)
-        cap = np.arctan2(R[1, 0], R[0, 0])
+    def obs_privilegiee(self, p=None):
+        """Vrai état (critique seulement). Écrit dans p si fourni (tampon), sinon renvoie un tableau."""
+        if p is None:
+            p = np.empty(N_PRIV, np.float32)
+        d = self.d
+        R = d.xmat[self.torse]
+        cap = np.arctan2(R[3], R[0])
         c, s = np.cos(cap), np.sin(cap)
-        v = d.qvel[0:3]
-        v_cap = np.array([c * v[0] + s * v[1], -s * v[0] + c * v[1], v[2]])
-        h_pieds = [d.geom_xpos[g][2] for g in self.pied_geoms]
-        plat = [d.xmat[b].reshape(3, 3)[2, 2] for b in self.corps_pieds]
-        n = self.nominal
-        robot = [float(np.mean(m.actuator_gainprm[:, 0]) / np.mean(n["kp"]) - 1),
-                 float(np.mean(self.tau_max) / np.mean(self.tau_nominal) - 1),
-                 float(m.geom_friction[self.sol, 0] / n["friction"][self.sol] - 1),
-                 float(m.body_subtreemass[self.torse] / self.masse_totale - 1),
-                 self.k_delai / 10.0]
-        return np.concatenate([
-            self.gravite_projetee(), 0.25 * self.gyro(), self.q()[self.i_jambes], 0.05 * self.dq()[self.i_jambes],
-            self.q_des - self.q()[self.i_jambes], [d.qpos[2] / self.z_repos], v_cap,
-            [d.subtree_com[self.torse][2] / self.z_repos], h_pieds, plat,
-            [self.contact_sol(g) for g in self.pied_geoms],
-            [self.contact_sol(self.torse_geom), self.contact_sol(self.tete)],
-            [self.aide, self.f_aide / (self.masse_totale * 9.81)], [self.beta], robot, [self.t / EP_LEN]])
+        v = d.qvel
+        q = d.qpos[self.qadr_j]
+        p[0:3] = self.gravite_projetee()
+        p[3:6] = 0.25 * self.gyro()
+        p[6:16] = q
+        p[16:26] = 0.05 * d.qvel[self.dadr_j]
+        p[26:36] = self.q_des - q
+        p[36] = d.qpos[2] / self.z_repos
+        p[37:40] = (c * v[0] + s * v[1], -s * v[0] + c * v[1], v[2])
+        p[40] = d.subtree_com[self.torse][2] / self.z_repos
+        pg, pd = self.pied_geoms
+        p[41:43] = (d.geom_xpos[pg][2], d.geom_xpos[pd][2])
+        b1, b2 = self.corps_pieds
+        p[43:45] = (d.xmat[b1][8], d.xmat[b2][8])
+        ct = self.contacts()
+        p[45:49] = ct[0:4]
+        p[49:51] = (self.aide, self.f_aide / (self.masse_totale * 9.81))
+        p[51] = self.beta
+        p[52:57] = self._robot
+        p[57] = self.t / EP_LEN
+        return p
 
     # ------------------------------------------------------------------ step
     def step(self, action):
@@ -318,7 +420,7 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
                        / (1 - AIDE_VERTICAL), 0, 1)) if self.aide > 0 else 0.0
         self.d.xfrc_applied[self.torse, 2] = self.f_aide
 
-        self.physique_servo(G.DECIM, mujoco.mj_step)
+        self.physique_rapide()
         self.choc_max = max(self.choc_max, self.f_choc)
         reward, termes, debout = self._recompense(a)
         self.serie = self.serie + 1 if debout else 0
@@ -341,29 +443,31 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
     # ------------------------------------------------------------------ récompense
     def _recompense(self, a):
         d = self.d
-        h = float(np.clip((self.hauteur() - Z_COUCHE) / (self.z_repos - Z_COUCHE), 0.0, 1.0))
-        vv = float(np.clip(self.verticalite(), 0.0, 1.0))
-        q, dq = self.q()[self.i_jambes], self.dq()[self.i_jambes]
-        q_repos = self.q_repos[self.i_jambes]
-        debout = bool(h > 0.9 and vv > 0.9 and self.pieds_au_sol() == 2 and self.pieds_a_plat()
+        h = min(max((float(d.qpos[2]) - Z_COUCHE) / (self.z_repos - Z_COUCHE), 0.0), 1.0)
+        R = d.xmat[self.torse]
+        vv = min(max(float(R[8]), 0.0), 1.0)                  # = verticalite() : -gravité projetée z
+        q, dq = d.qpos[self.qadr_j], d.qvel[self.dadr_j]
+        e = q - self.q_repos_j
+        zp = [float(d.xmat[b][8]) for b in self.corps_pieds]  # semelles : composante zz
+        pieds_plats = zp[0] > 0.9 and zp[1] > 0.9
+        debout = bool(h > 0.9 and vv > 0.9 and pieds_plats and self.pieds_au_sol() == 2
                       and abs(d.qvel[2]) < 0.15)
-        plat = np.mean([np.clip(d.xmat[b].reshape(3, 3)[2, 2], 0, 1) for b in self.corps_pieds])
+        plat = 0.5 * (min(max(zp[0], 0.0), 1.0) + min(max(zp[1], 0.0), 1.0))
         tau = d.actuator_force[self.i_jambes]
         k = self.k_regul()
         termes = {
-            "progres": 2.0 * h * vv ** 2 + 0.3 * h,
+            "progres": 2.0 * h * vv * vv + 0.3 * h,
             "debout": 2.0 * debout,
-            "tenue": debout * (-0.3 * min(float(np.sum((q - q_repos) ** 2)), 5.0)
-                               - 0.05 * min(float(np.sum(dq ** 2)), 100.0)
-                               - 2.0 * min(float(np.linalg.norm(d.qvel[0:2])), 0.5)),
-            "plat": 2.0 * h ** 2 * (plat - 1.0),
+            "tenue": (-0.3 * min(float(e @ e), 5.0) - 0.05 * min(float(dq @ dq), 100.0)
+                      - 2.0 * min(float(np.hypot(d.qvel[0], d.qvel[1])), 0.5)) if debout else 0.0,
+            "plat": 2.0 * h * h * (plat - 1.0),
             "contact": -0.3 * self.appui_interdit(),
             "choc": -max(k, 0.1) * min(K_CHOC * max(0.0, self.f_choc - F_CHOC), CHOC_MAX),
-            "style": -0.5 * h * float(np.sum((q[self.i_style] - q_repos[self.i_style]) ** 2)),
-            "action": -0.05 * k * float(np.sum((a - self.a_prec) ** 2)),
-            "couple": -k * (0.0005 * float(np.sum(tau ** 2))
-                            + K_COUPLE * float(np.sum(np.maximum(np.abs(tau) - COUPLE_OK, 0.0) ** 2))),
-            "puissance": -0.005 * k * float(np.sum(np.abs(tau * dq))),
+            "style": -0.5 * h * float(e[self.i_style] @ e[self.i_style]),
+            "action": -0.05 * k * float((a - self.a_prec) @ (a - self.a_prec)),
+            "couple": -k * (0.0005 * float(tau @ tau)
+                            + K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum())),
+            "puissance": -0.005 * k * float(np.abs(tau * dq).sum()),
         }
         return float(sum(termes.values())), termes, debout
 
