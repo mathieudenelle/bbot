@@ -5,7 +5,7 @@ PPO (stable-baselines3) + acteur-critique asymétrique + préférence de symétr
 normalisation symétrique. Pensé pour tourner sans écran sur le serveur (voir serveur/README.md).
 
 Usage (depuis sim/) :
-  python train_getup_v2.py --envs 8 --steps 100000000 --out runs/getup_v2            # de zéro
+  python train_getup_v2.py --envs 4 --steps 100000000 --out runs/getup_v2            # de zéro (serveur : 4 coeurs)
   python train_getup_v2.py --envs 8 --resume runs/getup_v2/ppo_60000000_steps.zip --steps 60000000 --out runs/getup_v2
 Suivre : tensorboard --logdir runs   (courbes rew/*, releve/*, curriculum/*, test/*)
 Voir   : python voir_getup_v2.py --run runs/getup_v2            (sur le PC, avec écran)

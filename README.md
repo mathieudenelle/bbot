@@ -73,7 +73,7 @@ Every 5 M steps the run is tested without help on 20 nominal and 20 randomised f
 ```bash
 # on the server (see serveur/README.md)
 bash serveur/installer.sh
-bash serveur/lancer_getup_v2.sh          # 100 M steps, 2 environments per core, in tmux
+bash serveur/lancer_getup_v2.sh          # 100 M steps, 4 environments, in tmux (~1 day on the i5-6500)
 ```
 
 ```powershell

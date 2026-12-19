@@ -1,11 +1,13 @@
 # Training server
 
-The training runs headless on the home server (Ubuntu Server, Intel i5-6500 4 cores, 32 GB RAM, no GPU).
-MuJoCo runs on the CPU, so the number of cores sets the speed: about 2 environments per core.
+Headless Ubuntu Server 26.04 at home, reached over SSH (`ssh daniel@192.168.0.46` on the LAN, WireGuard from
+outside). Currently the test bench: i5-6500 (4 cores, no hyper-threading), 16 GB. MuJoCo + PPO run on the CPU,
+so cores set the speed: 4 environments, about 1,000–1,500 steps/s (the laptop does 2,500–3,800).
+
+> The test bench's system SSD reports SMART FAILED. Treat it as disposable: code lives in git, and copy
+> `sim/runs/getup_v2` to the laptop regularly (section 3).
 
 ## 1. Install (once)
-
-On the server (over SSH, through the home WireGuard VPN):
 
 ```bash
 git clone https://github.com/mathieudenelle/bbot.git
@@ -13,63 +15,49 @@ cd bbot
 bash serveur/installer.sh
 ```
 
-The script installs `python3-venv`, `tmux` and `htop`, creates `.venv/` with PyTorch (CPU build), MuJoCo,
-Gymnasium, stable-baselines3 and TensorBoard, then runs the get-up environment for 1000 steps and prints its speed.
-
-If `pip` cannot find a wheel for the system Python (too new for PyTorch or MuJoCo), use Python 3.12 through
-[uv](https://docs.astral.sh/uv/):
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-uv venv -p 3.12 .venv && source .venv/bin/activate
-uv pip install torch --index-url https://download.pytorch.org/whl/cpu
-uv pip install -r sim/requirements.txt
-```
+Installs `build-essential git tmux htop curl` and `uv`, creates `sim/.venv` with Python 3.12 (wheels for
+PyTorch/MuJoCo may lag behind the system Python), installs CPU PyTorch, MuJoCo, Gymnasium, stable-baselines3
+and TensorBoard, then runs the get-up environment for 1,000 steps and prints its speed.
 
 ## 2. Train get-up v2
 
 ```bash
-cd bbot && git pull
-bash serveur/lancer_getup_v2.sh            # from scratch, 100 M steps, 2 envs per core
+cd ~/bbot && git pull
+bash serveur/lancer_getup_v2.sh                       # 100 M steps, 4 envs, in tmux (~1 day at 1,200 steps/s)
+STEPS=30000000 bash serveur/lancer_getup_v2.sh        # shorter first run to check it learns (~7 h)
 ```
-
-Training runs in a `tmux` session, so it keeps going after you disconnect.
 
 | | |
 |---|---|
-| Watch the console | `tmux attach -t getup` (leave with Ctrl+B then D) |
+| Console | `tmux attach -t getup` (leave with Ctrl+B then D) |
 | Log | `tail -f sim/runs/getup_v2/train.log` |
-| Periodic tests (every 5 M steps) | `cat sim/runs/getup_v2/tests.txt` |
-| TensorBoard | `http://<server-address>:6006` from the laptop (VPN), or `ssh -L 6006:localhost:6006 user@server` then `http://localhost:6006` |
-| Stop | `tmux attach -t getup` then Ctrl+C (the last 5 M checkpoint stays) |
-| Resume | `RESUME=runs/getup_v2/ppo_60000000_steps.zip STEPS=40000000 bash serveur/lancer_getup_v2.sh` |
-| CPU load | `htop` (all cores should be near 100 %) |
+| Tests every 5 M steps | `cat sim/runs/getup_v2/tests.txt` |
+| TensorBoard | http://192.168.0.46:6006 (`tmux attach -t tb`) |
+| Stop | `tmux attach -t getup` then Ctrl+C (checkpoints every 5 M steps stay) |
+| Resume | `RESUME=runs/getup_v2/ppo_30000000_steps.zip STEPS=70000000 bash serveur/lancer_getup_v2.sh` |
+| More envs | `ENVS=6 bash serveur/lancer_getup_v2.sh` if `htop` shows idle cores |
 
-Useful TensorBoard curves: `releve/tous` (share of episodes that end standing), `releve/temps_s`,
-`releve/choc_max_N` (head/torso impacts), `curriculum/aide` (vertical help, should reach 0),
-`curriculum/beta` (speed limit, should reach 0.6), `test/reussite_nominal` and `test/reussite_dr`.
+What to watch in TensorBoard: `rew/progres` should climb in the first million steps, then `releve/tous`
+(share of episodes ending standing), `curriculum/aide` going to 0, `curriculum/beta` going to 0.6, and from
+30 M steps on `test/reussite_dr`. Torque, impact and smoothness penalties only grow from 10 M steps
+(no penalty early, otherwise the robot learns to stay lying down).
 
-## 3. Bring the results back to the laptop
+## 3. Copy results to the laptop
 
-Checkpoints are not in git (`sim/runs/` is ignored). From the laptop (PowerShell, OpenSSH is built into Windows):
+PowerShell on the laptop:
 
 ```powershell
 cd C:\Users\mat79\Documents\AI\biped-robot\sim
-scp -r user@server:bbot/sim/runs/getup_v2 runs/
+scp -r daniel@192.168.0.46:bbot/sim/runs/getup_v2 runs/
 python voir_getup_v2.py --zip runs/getup_v2/best_model.zip
 ```
 
-Or test without a window directly on the server:
+Test without a window, on the server:
 
 ```bash
-cd bbot/sim && source ../.venv/bin/activate
+cd ~/bbot/sim && source .venv/bin/activate
 python eval_getup_v2.py --zip runs/getup_v2/best_model.zip
-python eval_getup_v2.py --run runs/getup_v2 --tous 60      # every checkpoint from 60 M steps on
+python eval_getup_v2.py --run runs/getup_v2 --tous 60        # every checkpoint from 60 M steps on
 ```
 
-## Notes
-
-- `tensorboard --bind_all` listens on every interface of the server: fine behind the home router and VPN,
-  do not forward port 6006 to the internet.
-- The i5-6500 has no hyper-threading: 8 environments on 4 cores is a good start; if `htop` shows idle cores,
-  try `ENVS=12`.
+TensorBoard listens on all interfaces: fine behind the router and VPN, never forward port 6006.
