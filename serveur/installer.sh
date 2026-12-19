@@ -2,7 +2,8 @@
 # installer.sh — prépare le serveur d'entraînement (Ubuntu Server 26.04, sans écran) pour Bbot.
 # Depuis la racine du dépôt :   bash serveur/installer.sh
 # venv Python 3.12 dans sim/.venv (via uv : le Python système 26.04 est trop récent pour certaines roues),
-# PyTorch CPU + MuJoCo + stable-baselines3, puis test de vitesse de l'environnement de relevage.
+# PyTorch CPU + MuJoCo + stable-baselines3 (SANS [extra] : son OpenCV masque le module typing dans les
+# sous-processus -> ImportError circulaire), puis test de vitesse de l'environnement de relevage.
 set -euo pipefail
 cd "$(dirname "$0")/../sim"
 
@@ -13,7 +14,7 @@ command -v uv >/dev/null || { curl -LsSf https://astral.sh/uv/install.sh | sh; e
 [ -d .venv ] || uv venv --python 3.12 .venv
 source .venv/bin/activate
 uv pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-uv pip install -q "mujoco>=3.3" "gymnasium>=1.0" "stable-baselines3[extra]>=2.4" numpy tensorboard
+uv pip install -q "mujoco>=3.3" "gymnasium>=1.0" "stable-baselines3>=2.4" numpy tensorboard
 
 python - <<'PY'
 import os, time, numpy as np
