@@ -132,7 +132,7 @@ class Test(BaseCallback):
             return True
         self.prochain += self.tous_les
         venv = self.model.get_env()
-        aides, betas = venv.get_attr("aide"), venv.get_attr("beta")
+        aides, betas = map(list, zip(*venv.env_method("etat_curriculum")))
         beta = float(np.mean(betas))
         with open(os.path.join(self.out, "curriculum.json"), "w", encoding="utf-8") as f:
             json.dump(dict(pas=int(self.num_timesteps), aide=list(map(float, aides)),
@@ -207,8 +207,7 @@ if __name__ == "__main__":                 # obligatoire avec SubprocVecEnv (Win
     venv = make_vec_env(RelevageEnv, n_envs=args.envs, seed=0, vec_env_cls=SubprocVecEnv,
                         env_kwargs=dict(dr=True, pas_total=deja // args.envs, n_envs=args.envs))
     for i in range(args.envs):                 # curriculum propre à chaque environnement
-        venv.set_attr("aide", float(aides[i]), indices=[i])
-        venv.set_attr("beta", float(betas[i]), indices=[i])
+        venv.env_method("regler_curriculum", aides[i], betas[i], indices=[i])
 
     if args.resume:
         pkl = (os.path.join(os.path.dirname(args.resume), "best_vecnormalize.pkl")

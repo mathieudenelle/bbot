@@ -440,6 +440,14 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
                 self.beta = max(BETA_MIN, self.beta - BETA_PAS)
         return self._obs(), reward, False, truncated, info
 
+    # ------------------------------------------------------------------ curriculum (accès depuis le VecEnv)
+    def regler_curriculum(self, aide, beta):
+        """Via env_method : set_attr de SB3 écrirait sur le wrapper Monitor, pas sur cet environnement."""
+        self.aide, self.beta = float(aide), float(beta)
+
+    def etat_curriculum(self):
+        return self.aide, self.beta
+
     # ------------------------------------------------------------------ récompense
     def _recompense(self, a):
         d = self.d
