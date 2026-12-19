@@ -57,7 +57,9 @@ ALPHA = 0.5
 ECART_MAX = 0.20                     # rad : consigne intégrée à moins de 0,2 rad de la position mesurée
                                      # (le servo sature dès ~0,09 rad d'écart : au-delà, seul le retour compte)
 BETA_MIN, BETA_PAS = 0.6, 0.01
-AIDE_FRAC, AIDE_PAS, AIDE_VERTICAL = 0.6, 0.05, 0.7
+AIDE_FRAC, AIDE_PAS, AIDE_VERTICAL = 0.6, 0.05, 0.7   # aide propre à chaque type de départ (le ventre garde la sienne)
+ECART_PIEDS_OK, K_ECART = 0.13, 3.0         # m ; debout ~0.095 : au-delà, grand écart pénalisé (surtout en se relevant)
+LIMITE_DOUCE, K_LIMITE = 0.9, 2.0           # butées « douces » à 90 % de la plage : protège les vrais servos
 SERIE_DEBOUT = 25                    # 0,5 s debout d'affilée = relevé
 Z_COUCHE = G.Z_COUCHE
 
@@ -137,6 +139,8 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
         assert len(self.i_jambes) == 10 and [self.noms[i] for i in self.i_jambes[:5]] == [
             "hanche_lacet_G", "hanche_roulis_G", "hanche_tangage_G", "genou_G", "cheville_G"]
         self.lo_j, self.hi_j = self.lo[self.i_jambes], self.hi[self.i_jambes]
+        mil, dem = (self.lo_j + self.hi_j) / 2, LIMITE_DOUCE * (self.hi_j - self.lo_j) / 2
+        self.lo_s, self.hi_s = mil - dem, mil + dem
         self.i_style = np.array([k for k, i in enumerate(self.i_jambes)
                                  if self.noms[i].startswith(("hanche_lacet", "hanche_roulis"))])
         self.observation_space = spaces.Box(-np.inf, np.inf, (N_TOTAL,), np.float32)
@@ -149,6 +153,7 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
         self.pas_total, self.n_envs = int(pas_total), int(n_envs)
         self.calendrier = calendrier
         self.aide, self.beta = float(aide), float(beta)
+        self.aides = {dp: float(aide) for dp in DEPARTS}
         self.depart_force = None
         self.q_des = np.zeros(10)
         self.a_prec = np.zeros(10)
@@ -268,6 +273,7 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
             noms, p = zip(*DEPARTS.items())
             depart = noms[rng.choice(len(noms), p=np.array(p) / sum(p))]
         self.depart = depart
+        self.aide = self._aide_depart(depart)
         milieu, demi = (self.lo + self.hi) / 2, FRAC_PLAGE * (self.hi - self.lo) / 2
         q0 = rng.uniform(milieu - demi, milieu + demi)
         q0[self.i_cou] = self.q_repos[self.i_cou]
@@ -436,17 +442,27 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
                         depart=self.depart, aide=self.aide, beta=self.beta, intensite_dr=self.intensite_dr(),
                         k_regul=self.k_regul())
             if self.releve and self.depart != "debout":    # curriculum (HoST) : moins d'aide, gestes plus lents
-                self.aide = max(0.0, self.aide - AIDE_PAS)
+                self.aides[self.depart] = max(0.0, self.aides[self.depart] - AIDE_PAS)
                 self.beta = max(BETA_MIN, self.beta - BETA_PAS)
         return self._obs(), reward, False, truncated, info
 
     # ------------------------------------------------------------------ curriculum (accès depuis le VecEnv)
+    def _aide_depart(self, depart):
+        if depart in self.aides and depart != "debout":
+            return self.aides[depart]
+        return float(np.mean([v for k, v in self.aides.items() if k != "debout"]))
+
     def regler_curriculum(self, aide, beta):
-        """Via env_method : set_attr de SB3 écrirait sur le wrapper Monitor, pas sur cet environnement."""
-        self.aide, self.beta = float(aide), float(beta)
+        """Via env_method : set_attr de SB3 écrirait sur le wrapper Monitor, pas sur cet environnement.
+        aide : nombre (tous les départs) ou dict {départ: aide}."""
+        if isinstance(aide, dict):
+            self.aides.update({k: float(v) for k, v in aide.items() if k in self.aides})
+        else:
+            self.aides = {dp: float(aide) for dp in DEPARTS}
+        self.aide, self.beta = self._aide_depart(getattr(self, "depart", None)), float(beta)
 
     def etat_curriculum(self):
-        return self.aide, self.beta
+        return dict(self.aides), self.beta
 
     # ------------------------------------------------------------------ récompense
     def _recompense(self, a):
@@ -461,6 +477,8 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
         debout = bool(h > 0.9 and vv > 0.9 and pieds_plats and self.pieds_au_sol() == 2
                       and abs(d.qvel[2]) < 0.15)
         plat = 0.5 * (min(max(zp[0], 0.0), 1.0) + min(max(zp[1], 0.0), 1.0))
+        pg, pd = d.geom_xpos[self.pied_geoms[0]], d.geom_xpos[self.pied_geoms[1]]
+        ecart_pieds = float(np.hypot(pg[0] - pd[0], pg[1] - pd[1]))
         tau = d.actuator_force[self.i_jambes]
         k = self.k_regul()
         termes = {
@@ -472,6 +490,8 @@ class RelevageEnv(S.ServoReel, G.GetupEnv):
             "contact": -0.3 * self.appui_interdit(),
             "choc": -max(k, 0.1) * min(K_CHOC * max(0.0, self.f_choc - F_CHOC), CHOC_MAX),
             "style": -0.5 * h * float(e[self.i_style] @ e[self.i_style]),
+            "ecart": -K_ECART * (0.25 + 0.75 * h) * (max(0.0, ecart_pieds - ECART_PIEDS_OK) / 0.05) ** 2,
+            "limites": -K_LIMITE * float((np.maximum(q - self.hi_s, 0.0) + np.maximum(self.lo_s - q, 0.0)).sum()),
             "action": -0.05 * k * float((a - self.a_prec) @ (a - self.a_prec)),
             "couple": -k * (0.0005 * float(tau @ tau)
                             + K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum())),

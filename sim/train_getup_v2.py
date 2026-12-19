@@ -87,6 +87,7 @@ class Journal(BaseCallback):
                     self._ajouter("releve/temps_s", info["t_releve"])
                 for k in ("aide", "beta", "intensite_dr", "k_regul"):
                     self._ajouter("curriculum/" + k, info[k])
+                self._ajouter("curriculum/aide_" + info["depart"], info["aide"])
         return True
 
     def _on_rollout_start(self):
@@ -132,10 +133,11 @@ class Test(BaseCallback):
             return True
         self.prochain += self.tous_les
         venv = self.model.get_env()
-        aides, betas = map(list, zip(*venv.env_method("etat_curriculum")))
+        aides, betas = map(list, zip(*venv.env_method("etat_curriculum")))   # aides : un dict par environnement
         beta = float(np.mean(betas))
+        aide_moy = float(np.mean([np.mean([v for k, v in a.items() if k != "debout"]) for a in aides]))
         with open(os.path.join(self.out, "curriculum.json"), "w", encoding="utf-8") as f:
-            json.dump(dict(pas=int(self.num_timesteps), aide=list(map(float, aides)),
+            json.dump(dict(pas=int(self.num_timesteps), aide=aides,
                            beta=list(map(float, betas))), f)
         intens = float(np.clip((self.num_timesteps - E.DR_DEBUT) / (E.DR_PLEIN - E.DR_DEBUT), 0, 1))
         t0 = time.time()
@@ -152,12 +154,12 @@ class Test(BaseCallback):
                 self.logger.record("test/" + k, v)
         ligne = (f"{self.num_timesteps:>12,} pas  score {score:.3f}  nominal {s_nom:.2f} en {t_nom:.2f} s "
                  f"(choc {c_nom:.0f} N) {d_nom}  |  randomisé {s_dr:.2f} en {t_dr:.2f} s (choc {c_dr:.0f} N) {d_dr}"
-                 f"  |  aide {np.mean(aides):.2f} beta {beta:.2f} DR {intens:.2f}  [{time.time() - t0:.0f} s]")
+                 f"  |  aide {aide_moy:.2f} beta {beta:.2f} DR {intens:.2f}  [{time.time() - t0:.0f} s]")
         print("TEST", ligne, flush=True)
         with open(os.path.join(self.out, "tests.txt"), "a", encoding="utf-8") as f:
             f.write(ligne + "\n")
         cle = (score, -(t_dr if intens > 0 else t_nom) if score > 0 else 0.0)
-        if intens >= 1.0 and np.mean(aides) <= 0.0 and cle > self.meilleur:   # comparable : sans aide, DR pleine
+        if intens >= 1.0 and cle > self.meilleur:          # tests toujours sans aide ; comparable à DR pleine
             self.meilleur = cle
             self.model.save(os.path.join(self.out, "best_model"))
             venv.save(os.path.join(self.out, "best_vecnormalize.pkl"))
@@ -223,7 +225,7 @@ if __name__ == "__main__":                 # obligatoire avec SubprocVecEnv (Win
         if args.std is not None:
             with torch.no_grad():
                 model.policy.log_std.fill_(float(np.log(args.std)))
-        print(f"reprise : {args.resume} ({deja:,} pas), aide {np.mean(aides):.2f}, beta {np.mean(betas):.2f}")
+        print(f"reprise : {args.resume} ({deja:,} pas), aide {np.mean([np.mean(list(x.values())) if isinstance(x, dict) else x for x in aides]):.2f}, beta {np.mean(betas):.2f}")
     else:
         venv = VecNormalize(venv, norm_obs=True, norm_reward=True, clip_obs=10.0, gamma=0.99)
         symetriser_normalisation(venv)
