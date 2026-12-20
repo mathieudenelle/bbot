@@ -70,7 +70,11 @@ K_SMOOTH, K_CALME, K_BORNE = G.K_SMOOTH, G.K_CALME, G.K_BORNE  # 0,1, 0,05, 0,1
 TAU_BLOCAGE = 2.9                    # N·m, fiche technique
 FORCE = TAU_BLOCAGE / S.tau_max()    # 0,45
 FORCE_DR = (0.8, 1.0)
-COURANT_MAX, K_COURANT = 15.0, 0.005 # A (fusible) ; courant total ≈ Σ|couple électromagnétique| / (≈1 N·m/A)
+COURANT_MAX, K_COURANT = 15.0, 0.02  # A (fusible) ; courant total ≈ Σ|couple électromagnétique| / (≈1 N·m/A)
+                                     # (0,005 : sans effet en 5 M, relevage encore à 22-25 A p95, 33 A max)
+K_INVERSION, INVERSION_MAX = 1.0, 3.0   # va-et-vient de la consigne : Σ max(0, -Δc(t)·Δc(t-1)) / MAX_DELTA²
+                                     # ne coûte RIEN pour un geste rapide dans un sens, seulement l'oscillation à 25 Hz
+                                     # (à 55 M debout : 1,2°/pas, 91 % d'inversions, ~9 A sans bouger)
 COUPLE_OK_R, K_COUPLE_R = 2.0, 0.2   # par servo, au-delà de 2 N·m (chauffe) : max 0,16 / servo à 2,9 N·m
 K_CONSIGNE = 0.1                     # vitesse de la consigne ENVOYÉE (après filtre et limiteur), en unités de MAX_DELTA :
                                      # 12 servos en va-et-vient à pleine vitesse -> -1,2 / pas. Ajouté au fine-tuning
@@ -204,6 +208,7 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.a_filtree = self.a_prec.copy()         # sur le Pi : même initialisation (pose mesurée au démarrage)
         self.exces = 0.0
         self.dq_des = np.zeros(self.nu)
+        self.dq_des_prec = np.zeros(self.nu)
         self.tirer_delai(self.dr)
         self._robot = self._robot_tire()
         self._buf = np.zeros(self.n_total, np.float32)
@@ -266,6 +271,7 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.exces = float(np.sum(np.maximum(np.abs(brut) - 1.0, 0.0) ** 2))
         self.a_filtree = self.alpha * a + (1.0 - self.alpha) * self.a_filtree
         vise = self.action_vers_angle(self.a_filtree)
+        self.dq_des_prec = self.dq_des
         self.dq_des = np.clip(vise - self.q_des, -MAX_DELTA, MAX_DELTA)
         self.q_des = self.q_des + self.dq_des
         self.d.ctrl[:] = self.q_des
@@ -325,6 +331,8 @@ class RelevageEnvV3(E2.RelevageEnv):
             "courant": -self.rampe_force * min(K_COURANT * max(0.0, self.courant_total() - COURANT_MAX) ** 2, 4.0),
             "borne": -K_BORNE * self.exces,
             "consigne": -K_CONSIGNE * float(np.square(self.dq_des / MAX_DELTA).sum()),
+            "inversion": -min(K_INVERSION * float(np.maximum(-self.dq_des * self.dq_des_prec, 0.0).sum())
+                              / MAX_DELTA ** 2, INVERSION_MAX),
         }
         return float(sum(termes.values())), termes, debout
 
