@@ -4,20 +4,23 @@ servo STS3215 réel (modèle BAM mesuré au banc). Le relevage v2 (curriculum d'
 anti-grand-écart) n'a rien appris en 60 M de pas : on repart de ce qui marchait et on change le minimum.
 
 Gardé de getup_filtre (getup_env.py, GETUP_LIBRE=1 GETUP_DR=1)
-  - action ABSOLUE : a dans [-3, 3], coupée à [-1, 1] = angle visé sur toute la plage du joint, consigne limitée
-    à MAX_DELTA par pas de 20 ms, pénalité `borne` au-delà de ±1 ;
+  - action ABSOLUE : a dans [-3, 3], coupée à [-1, 1] = angle visé sur toute la plage du joint, FILTRÉE passe-bas
+    (ALPHA 0,5, ~5 Hz), consigne limitée à MAX_DELTA par pas de 20 ms, pénalité `borne` au-delà de ±1 ;
   - départs libres (aucune pose guidée), épisode de 7 s, pas de fin sur chute ;
   - récompense v1 SIMPLE (getup_libre) : progrès 2·h·vv² + 0,3·h, bonus debout 2, pose, pieds à plat, contact
-    tête/torse, saccades 0,05, couple² léger, borne (choc, couple > 3 N·m et calme : SIMPLE = False, plus tard) ;
+    tête/torse, saccades 0,1, calme (debout), couple² léger, borne (choc, couple > 3 N·m : SIMPLE = False, plus tard) ;
   - randomisation de domaine dès le début (+ petites poussées quand il tient debout) ;
-  - observation de l'acteur sur une trame : gravité 3, gyro×0,25 3, q 12, dq×0,05 12, action précédente 12 (= 42) ;
+  - observation de l'acteur sur une trame : gravité 3, gyro×0,25 3, q 12, dq×0,05 12, action précédente 12,
+    + consigne envoyée - q 12 (= 54 ; le filtre a un état : la politique doit le voir) ;
   - 12 actions : le cou est piloté (contrepoids, indispensable pour se relever sans bras) ;
   - pas de préférence de symétrie (se relever est asymétrique par nature).
 
 Changé
   - servo réel (servo_sts3215.py) : kp ≈ 73, ±6,4 N·m, f.c.é.m., armature, frottement, limiteur firmware
     4,94 rad/s, latence 4 ms + 0-10 ms (DR) + gigue ; randomisation tension / servo chaud / dispersion ;
-  - PAS de filtre passe-bas sur les actions (d'abord un relevage qui marche ; l'affinage viendra après) ;
+  - filtre : retiré au 1er essai, REMIS. Sans lui (run du 20/12, 15 M) la politique se relevait mais vibrait :
+    cycle limite consigne <-> servo (|Δa| 0,26 par pas, dq² 28 debout, servos à 6,4 N·m en permanence), 0 % avec DR ;
+    filtrer après coup une politique apprise sans filtre l'aggrave (dq² 50) -> réapprendre avec ;
   - termes `torque` et `couple` remis à l'échelle du nouveau servo (même coût max par servo qu'en v1 : ~0,5 par
     pas au blocage) — leçon du v2 : une pénalité dense trop forte dès le pas 0 empêche toute découverte ;
   - debout exige en plus pieds à moins de 15 cm (repos : 9,5 cm) : le grand écart ne rapporte jamais le bonus,
@@ -40,6 +43,7 @@ import servo_sts3215 as S
 DT = G.DECIM * 0.002                 # 20 ms
 EP_LEN = 350                         # 7 s (getup_filtre)
 ACTION_MAX = G.ACTION_MAX            # 3 : bornes vues par PPO ; le servo n'utilise que [-1, 1]
+ALPHA = G.ALPHA                      # 0,5 : filtre passe-bas des actions — À REPRODUIRE À L'IDENTIQUE SUR LE PI
 MAX_DELTA = G.MAX_DELTA              # 0,09 rad / 20 ms (4,5 rad/s) ; le limiteur firmware (4,94 rad/s) s'ajoute
 SERIE_DEBOUT = 25                    # 0,5 s debout d'affilée = relevé
 ECART_PIEDS_MAX = 0.15               # m : condition du bonus debout (repos 0,095)
@@ -49,7 +53,7 @@ DEPARTS = {"ventre": 0.28, "dos": 0.28, "aleatoire": 0.24, "chute": 0.10, "debou
 FRAC_PLAGE = G.FRAC_PLAGE_INIT       # 0,5 : angles des départs couchés autour du milieu des plages
 
 # RÉCOMPENSE SIMPLE (getup_libre : seul run v1 appris proprement de zéro, 99 % à 15 M) : progrès, contact, debout,
-# pose, pieds à plat, saccades 0,05, couple² léger, borne, calme 0,01 (debout seulement). PAS de choc / couple au-delà du
+# pose x2 (posture de repos, pieds joints), pieds à plat, saccades 0,1, couple² léger, borne, calme 0,01 (debout). PAS de choc / couple au-delà du
 # seuil : ajoutés en
 # v1 par reprises (affinage) ; getup_zero, de zéro avec tout, est resté à genoux. Le run v3 complet : progres 0,13 à
 # 3 M (v1 : 1,3). SIMPLE = False remet le jeu complet (pour l'affinage par reprise, plus tard).
@@ -63,8 +67,8 @@ COUPLE_OK, K_COUPLE = 3.0, 0.035     # v1 : 1,5 N·m / 1,0 -> max 0,49 / servo ;
 BRUIT = G.BRUIT
 POUSSEE = G.POUSSEE                  # 1-2,5 N, 0,1 s, après 1 s debout, avec randomisation
 
-# observation : [ acteur 42 | privilégié (critique seulement) ]
-N_ACTEUR = 42                        # gravité 3, gyro 3, q 12, dq 12, action précédente 12 (= relevage v1)
+# observation : [ acteur 54 | privilégié (critique seulement) ]
+N_ACTEUR = 54                        # gravité 3, gyro 3, q 12, dq 12, action précédente 12, consigne - q 12
 PRIV = [("gravite", 3), ("gyro", 3), ("q", 12), ("dq", 12), ("ecart", 12), ("h_torse", 1), ("v_torse", 3),
         ("h_com", 1), ("h_pieds", 2), ("plat_pieds", 2), ("contacts_pieds", 2), ("contacts_corps", 2),
         ("ecart_pieds", 1), ("robot", 5), ("temps", 1)]
@@ -154,6 +158,7 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.poussee_pas = 0
         self.q_des = d.ctrl.copy()                  # consigne courante = pose tenue au départ
         self.a_prec = self.angle_vers_action(self.q_des)
+        self.a_filtree = self.a_prec.copy()         # sur le Pi : même initialisation (pose mesurée au démarrage)
         self.exces = 0.0
         self.tirer_delai(self.dr)
         self._robot = self._robot_tire()
@@ -165,7 +170,7 @@ class RelevageEnvV3(E2.RelevageEnv):
 
     # ------------------------------------------------------------------ observation
     def _obs(self):
-        """[ acteur 42 (capteurs, bruités si DR) | privilégié ]. Sur le Pi : seulement les 42 premières."""
+        """[ acteur 54 (capteurs, bruités si DR) | privilégié ]. Sur le Pi : seulement les 54 premières."""
         o = self._buf
         d = self.d
         g, w = self.gravite_projetee(), self.gyro()
@@ -177,6 +182,7 @@ class RelevageEnvV3(E2.RelevageEnv):
             q = q + self.q_off + r.normal(0, BRUIT["q"], self.nu)
             dq = dq + r.normal(0, BRUIT["dq"], self.nu)
         o[0:3], o[3:6], o[6:18], o[18:30], o[30:42] = g, 0.25 * w, q, 0.05 * dq, self.a_prec
+        o[42:54] = self.q_des - q                   # consigne réellement envoyée (filtrée, limitée) - position lue
         self.obs_privilegiee(o[N_ACTEUR:])
         return o.copy()
 
@@ -213,7 +219,8 @@ class RelevageEnvV3(E2.RelevageEnv):
         brut = np.clip(np.asarray(action, dtype=np.float64), -ACTION_MAX, ACTION_MAX)
         a = np.clip(brut, -1.0, 1.0)
         self.exces = float(np.sum(np.maximum(np.abs(brut) - 1.0, 0.0) ** 2))
-        vise = self.action_vers_angle(a)
+        self.a_filtree = ALPHA * a + (1.0 - ALPHA) * self.a_filtree
+        vise = self.action_vers_angle(self.a_filtree)
         self.q_des = self.q_des + np.clip(vise - self.q_des, -MAX_DELTA, MAX_DELTA)
         self.d.ctrl[:] = self.q_des
 
@@ -260,9 +267,9 @@ class RelevageEnvV3(E2.RelevageEnv):
             "contact": -0.3 * self.appui_interdit(),
             "choc": 0.0 if SIMPLE else -min(K_CHOC * max(0.0, self.f_choc - F_CHOC), CHOC_MAX),
             "debout": 2.0 * debout,
-            "pose": -0.3 * min(float(e @ e), 5.0) * debout,
+            "pose": -(0.6 * min(float(e @ e), 2.5) if SIMPLE else 0.3 * min(float(e @ e), 5.0)) * debout,  # max -1,5 < 2
             "plat": 2.0 * h * h * (plat - 1.0),
-            "smooth": -(0.05 if SIMPLE else K_SMOOTH) * float((a - self.a_prec) @ (a - self.a_prec)),
+            "smooth": -K_SMOOTH * float((a - self.a_prec) @ (a - self.a_prec)),
             "calme": -(0.01 if SIMPLE else K_CALME) * min(float(dq @ dq), 100.0) * debout,   # SIMPLE : max -1 < bonus 2 ;
                                                                        # ne gêne pas la découverte ; v3 à 5 M : relevé mais
                                                                        # piétine (2 pieds au sol 35 % du temps)
