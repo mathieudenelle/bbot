@@ -45,7 +45,7 @@ def tester(z, graines):
     mu, sd, clip = vn.obs_rms.mean, np.sqrt(vn.obs_rms.var + vn.epsilon), vn.clip_obs
     res = {}
     for reel in (False, True):
-        env = E.RelevageEnvV3(dr=reel)
+        env = E.RelevageEnvV3(dr=reel, **E.config_depuis_obs(mu.shape[0]))
         for i, dep in enumerate(DEPARTS):
             ok, temps, chocs = 0, [], []
             for k in range(graines):

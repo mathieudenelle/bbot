@@ -38,7 +38,7 @@ def main():
         vn = pickle.load(f)
     mu, sd, clip = vn.obs_rms.mean, np.sqrt(vn.obs_rms.var + vn.epsilon), vn.clip_obs
     print(f"modèle {z}")
-    env = E.RelevageEnvV3(dr=args.reel)
+    env = E.RelevageEnvV3(dr=args.reel, **E.config_depuis_obs(mu.shape[0]))
     etat = dict(i=DEPARTS.index(args.depart), reel=args.reel, ralenti=False, file=[], graine=0)
 
     def touche(k):

@@ -69,6 +69,8 @@ POUSSEE = G.POUSSEE                  # 1-2,5 N, 0,1 s, après 1 s debout, avec r
 
 # observation : [ acteur 54 | privilégié (critique seulement) ]
 N_ACTEUR = 54                        # gravité 3, gyro 3, q 12, dq 12, action précédente 12, consigne - q 12
+N_ACTEUR_42 = 42                     # sans « consigne - q » (consigne=False) : compatible avec les politiques à 42 entrées
+                                     # (run sans filtre du 20/12), pour les fine-tuner avec le filtre
 PRIV = [("gravite", 3), ("gyro", 3), ("q", 12), ("dq", 12), ("ecart", 12), ("h_torse", 1), ("v_torse", 3),
         ("h_com", 1), ("h_pieds", 2), ("plat_pieds", 2), ("contacts_pieds", 2), ("contacts_corps", 2),
         ("ecart_pieds", 1), ("robot", 5), ("temps", 1)]
@@ -80,9 +82,12 @@ class RelevageEnvV3(E2.RelevageEnv):
     """Réutilise du v2 : servo réel, contacts en cache, physique rapide, chocs. Tout le reste est la recette v1.
     12 actionneurs (jambes + cou), dans l'ordre du XML."""
 
-    def __init__(self, render_mode=None, dr=True):
+    def __init__(self, render_mode=None, dr=True, consigne=True, alpha=ALPHA):
         super().__init__(render_mode=render_mode, dr=dr, aide=0.0, beta=1.0, calendrier=False)
-        self.observation_space = spaces.Box(-np.inf, np.inf, (N_TOTAL,), np.float32)
+        self.consigne, self.alpha = bool(consigne), float(alpha)
+        self.n_acteur = N_ACTEUR if self.consigne else N_ACTEUR_42
+        self.n_total = self.n_acteur + N_PRIV
+        self.observation_space = spaces.Box(-np.inf, np.inf, (self.n_total,), np.float32)
         self.action_space = spaces.Box(-ACTION_MAX, ACTION_MAX, (self.nu,), np.float32)
         self.serie_debout_p = 0
 
@@ -162,7 +167,7 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.exces = 0.0
         self.tirer_delai(self.dr)
         self._robot = self._robot_tire()
-        self._buf = np.zeros(N_TOTAL, np.float32)
+        self._buf = np.zeros(self.n_total, np.float32)
         self._tmp = np.zeros(self.nu)
         self._ct = None
         self.q_off = self.q_offset.copy() if self.dr else np.zeros(self.nu)
@@ -182,8 +187,9 @@ class RelevageEnvV3(E2.RelevageEnv):
             q = q + self.q_off + r.normal(0, BRUIT["q"], self.nu)
             dq = dq + r.normal(0, BRUIT["dq"], self.nu)
         o[0:3], o[3:6], o[6:18], o[18:30], o[30:42] = g, 0.25 * w, q, 0.05 * dq, self.a_prec
-        o[42:54] = self.q_des - q                   # consigne réellement envoyée (filtrée, limitée) - position lue
-        self.obs_privilegiee(o[N_ACTEUR:])
+        if self.consigne:
+            o[42:54] = self.q_des - q               # consigne réellement envoyée (filtrée, limitée) - position lue
+        self.obs_privilegiee(o[self.n_acteur:])
         return o.copy()
 
     def obs_privilegiee(self, p=None):
@@ -219,7 +225,7 @@ class RelevageEnvV3(E2.RelevageEnv):
         brut = np.clip(np.asarray(action, dtype=np.float64), -ACTION_MAX, ACTION_MAX)
         a = np.clip(brut, -1.0, 1.0)
         self.exces = float(np.sum(np.maximum(np.abs(brut) - 1.0, 0.0) ** 2))
-        self.a_filtree = ALPHA * a + (1.0 - ALPHA) * self.a_filtree
+        self.a_filtree = self.alpha * a + (1.0 - self.alpha) * self.a_filtree
         vise = self.action_vers_angle(self.a_filtree)
         self.q_des = self.q_des + np.clip(vise - self.q_des, -MAX_DELTA, MAX_DELTA)
         self.d.ctrl[:] = self.q_des
@@ -296,7 +302,9 @@ if __name__ == "__main__":
     from gymnasium.utils.env_checker import check_env
     env = RelevageEnvV3(dr=False)
     check_env(env, skip_render_check=True)
-    print("check_env OK  obs", env.observation_space.shape, "(acteur", N_ACTEUR, ") action", env.action_space.shape)
+    print("check_env OK  obs", env.observation_space.shape, "(acteur", env.n_acteur, ") action", env.action_space.shape)
+    check_env(RelevageEnvV3(dr=True, consigne=False), skip_render_check=True)
+    print("check_env OK aussi sans « consigne - q » (42 entrées)")
     for dep in ("debout", "dos", "ventre", "aleatoire", "chute"):
         for nom, pol in (("tenir", tenir), ("vers repos", vers_repos)):
             obs, _ = env.reset(seed=1, options={"depart": dep})
@@ -322,3 +330,12 @@ if __name__ == "__main__":
             e.reset()
     print(f"{n / (time.perf_counter() - t0):.0f} pas/s (1 env, DR) | politique aléatoire, par pas : "
           + " ".join(f"{kk} {v / n:+.3f}" for kk, v in cumul.items()))
+
+
+def config_depuis_obs(n_obs):
+    """Taille de l'observation d'un modèle / VecNormalize -> kwargs de l'environnement compatible."""
+    if n_obs == N_ACTEUR + N_PRIV:
+        return dict(consigne=True)
+    if n_obs == N_ACTEUR_42 + N_PRIV:
+        return dict(consigne=False)
+    raise ValueError(f"observation de {n_obs} entrées : ni {N_ACTEUR + N_PRIV} ni {N_ACTEUR_42 + N_PRIV}")

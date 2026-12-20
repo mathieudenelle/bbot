@@ -40,7 +40,7 @@ STD_PLANCHER = (0.35, 0.10)            # début -> fin (2e moitié). Avec le fil
 
 def evaluer(model, obs_rms, eps, clip, dr, graine0=31_000):
     """Relevage sur des départs fixes ; renvoie (réussite, temps moyen, choc moyen, détail par départ)."""
-    env = RelevageEnvV3(dr=dr)
+    env = RelevageEnvV3(dr=dr, **E.config_depuis_obs(obs_rms.mean.shape[0]))
     pol = lambda o: model.predict(np.clip((o - obs_rms.mean) / np.sqrt(obs_rms.var + eps), -clip, clip)
                                   .astype(np.float32), deterministic=True)[0]
     ok, temps, chocs, detail = 0, [], [], {}
@@ -200,8 +200,13 @@ if __name__ == "__main__":                 # obligatoire avec SubprocVecEnv
         f.write("getup_env_v3\n")
     nom_run = os.path.basename(os.path.normpath(args.out))
 
-    venv = make_vec_env(RelevageEnvV3, n_envs=args.envs, seed=0, vec_env_cls=SubprocVecEnv,
-                        env_kwargs=dict(dr=True))
+    kwargs = dict(dr=True)
+    if args.resume:                        # même observation que le modèle repris (54, ou 42 : run sans filtre)
+        import pickle
+        with open(vecnorm_de(args.resume), "rb") as f:
+            kwargs.update(E.config_depuis_obs(pickle.load(f).obs_rms.mean.shape[0]))
+        print("environnement :", kwargs, "(filtre alpha", E.ALPHA, ")")
+    venv = make_vec_env(RelevageEnvV3, n_envs=args.envs, seed=0, vec_env_cls=SubprocVecEnv, env_kwargs=kwargs)
     deja = 0
     if args.resume:
         m = re.search(r"ppo_(\d+)_steps", args.resume)
