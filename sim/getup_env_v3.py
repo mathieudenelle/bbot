@@ -7,8 +7,8 @@ Gardé de getup_filtre (getup_env.py, GETUP_LIBRE=1 GETUP_DR=1)
   - action ABSOLUE : a dans [-3, 3], coupée à [-1, 1] = angle visé sur toute la plage du joint, consigne limitée
     à MAX_DELTA par pas de 20 ms, pénalité `borne` au-delà de ±1 ;
   - départs libres (aucune pose guidée), épisode de 7 s, pas de fin sur chute ;
-  - récompense v1 : progrès 2·h·vv² + 0,3·h, bonus debout 2, pose, pieds à plat, contact et choc tête/torse,
-    saccades, calme au repos, couple, borne ;
+  - récompense v1 SIMPLE (getup_libre) : progrès 2·h·vv² + 0,3·h, bonus debout 2, pose, pieds à plat, contact
+    tête/torse, saccades 0,05, couple² léger, borne (choc, couple > 3 N·m et calme : SIMPLE = False, plus tard) ;
   - randomisation de domaine dès le début (+ petites poussées quand il tient debout) ;
   - observation de l'acteur sur une trame : gravité 3, gyro×0,25 3, q 12, dq×0,05 12, action précédente 12 (= 42) ;
   - 12 actions : le cou est piloté (contrepoids, indispensable pour se relever sans bras) ;
@@ -48,7 +48,12 @@ Z_COUCHE = G.Z_COUCHE
 DEPARTS = {"ventre": 0.28, "dos": 0.28, "aleatoire": 0.24, "chute": 0.10, "debout": 0.10}
 FRAC_PLAGE = G.FRAC_PLAGE_INIT       # 0,5 : angles des départs couchés autour du milieu des plages
 
-# récompense (v1 ; torque/couple remis à l'échelle du servo réel)
+# RÉCOMPENSE SIMPLE (getup_libre : seul run v1 appris proprement de zéro, 99 % à 15 M) : progrès, contact, debout,
+# pose, pieds à plat, saccades 0,05, couple² léger, borne. PAS de choc / couple au-delà du seuil / calme : ajoutés en
+# v1 par reprises (affinage) ; getup_zero, de zéro avec tout, est resté à genoux. Le run v3 complet : progres 0,13 à
+# 3 M (v1 : 1,3). SIMPLE = False remet le jeu complet (pour l'affinage par reprise, plus tard).
+SIMPLE = True
+# jeu complet (v1 ; torque/couple remis à l'échelle du servo réel)
 F_CHOC, K_CHOC, CHOC_MAX = G.F_CHOC, G.K_CHOC, G.CHOC_MAX      # 15 N, 1,0, 50
 K_SMOOTH, K_CALME, K_BORNE = G.K_SMOOTH, G.K_CALME, G.K_BORNE  # 0,1, 0,05, 0,1
 K_TORQUE = 0.0003                    # v1 : 0,002 avec ±2,2 N·m -> max 0,010 / servo ; ici max 0,012 à 6,4 N·m
@@ -252,14 +257,14 @@ class RelevageEnvV3(E2.RelevageEnv):
         termes = {
             "progres": 2.0 * h * vv * vv + 0.3 * h,
             "contact": -0.3 * self.appui_interdit(),
-            "choc": -min(K_CHOC * max(0.0, self.f_choc - F_CHOC), CHOC_MAX),
+            "choc": 0.0 if SIMPLE else -min(K_CHOC * max(0.0, self.f_choc - F_CHOC), CHOC_MAX),
             "debout": 2.0 * debout,
             "pose": -0.3 * min(float(e @ e), 5.0) * debout,
             "plat": 2.0 * h * h * (plat - 1.0),
-            "smooth": -K_SMOOTH * float((a - self.a_prec) @ (a - self.a_prec)),
-            "calme": -K_CALME * min(float(dq @ dq), 100.0) * debout,
+            "smooth": -(0.05 if SIMPLE else K_SMOOTH) * float((a - self.a_prec) @ (a - self.a_prec)),
+            "calme": 0.0 if SIMPLE else -K_CALME * min(float(dq @ dq), 100.0) * debout,
             "torque": -K_TORQUE * float(tau @ tau),
-            "couple": -K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum()),
+            "couple": 0.0 if SIMPLE else -K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum()),
             "borne": -K_BORNE * self.exces,
         }
         return float(sum(termes.values())), termes, debout
