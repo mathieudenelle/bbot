@@ -4,7 +4,7 @@ train_getup_v3.py — entraîne le RELEVAGE v3 de zéro (getup_env_v3.py : recet
 PPO comme getup_filtre (train.py) : n_steps 512, 4 mini-lots par mise à jour, 5 époques, lr 2e-4 constant, ent_coef 0,
 log_std initial -0,5, VecNormalize obs + récompense. Ajouts :
   - critique asymétrique (politique_asym.py) : l'acteur ne voit que les 54 mesures du robot ;
-  - PLANCHER d'exploration : std >= 0,15 pendant la 1re moitié du run, puis descend à 0,05 à la fin.
+  - PLANCHER d'exploration : std >= 0,35 pendant la 1re moitié du run, puis descend à 0,10 à la fin (--plancher).
     (getup_filtre n'a appris qu'à travers 5 reprises qui remettaient chaque fois std à 0,5 ; le v2 de zéro
     a fini à std 0,04, exploration morte) ;
   - tests réguliers sans fenêtre (nominal + randomisé, mêmes départs), meilleur modèle, réussite par départ.
@@ -34,7 +34,8 @@ from politique_asym import PolitiqueAsym
 DEPARTS_TEST = ["dos", "ventre", "aleatoire", "chute"]
 GRAINES_TEST = 5                       # par type de départ -> 20 essais nominal + 20 randomisés
 THREADS_MAJ = 4
-STD_PLANCHER = (0.15, 0.05)            # début -> fin (2e moitié) ; 0,25 : bruit de consigne ~17° par pas -> vibrations
+STD_PLANCHER = (0.35, 0.10)            # début -> fin (2e moitié). Avec le filtre (alpha 0,5), le bruit qui atteint la
+                                       # consigne vaut ~0,58 x std. 0,15 -> politique figée à genoux dès 3 M (run du 20/12)
 
 
 def evaluer(model, obs_rms, eps, clip, dr, graine0=31_000):
@@ -189,8 +190,11 @@ if __name__ == "__main__":                 # obligatoire avec SubprocVecEnv
     ap.add_argument("--test_tous_les", type=int, default=5_000_000)
     ap.add_argument("--ckpt_tous_les", type=int, default=5_000_000)
     ap.add_argument("--std", type=float, default=None, help="reprise : relancer l'exploration à cet écart-type")
+    ap.add_argument("--plancher", default=None, help="plancher de std 'début,fin' (défaut 0.35,0.10)")
     args = ap.parse_args()
     THREADS_MAJ = args.threads_maj
+    if args.plancher:
+        STD_PLANCHER = tuple(float(x) for x in args.plancher.split(","))
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "env.txt"), "w", encoding="utf-8") as f:
         f.write("getup_env_v3\n")
