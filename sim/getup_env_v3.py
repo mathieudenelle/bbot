@@ -49,7 +49,8 @@ DEPARTS = {"ventre": 0.28, "dos": 0.28, "aleatoire": 0.24, "chute": 0.10, "debou
 FRAC_PLAGE = G.FRAC_PLAGE_INIT       # 0,5 : angles des départs couchés autour du milieu des plages
 
 # RÉCOMPENSE SIMPLE (getup_libre : seul run v1 appris proprement de zéro, 99 % à 15 M) : progrès, contact, debout,
-# pose, pieds à plat, saccades 0,05, couple² léger, borne. PAS de choc / couple au-delà du seuil / calme : ajoutés en
+# pose, pieds à plat, saccades 0,05, couple² léger, borne, calme 0,01 (debout seulement). PAS de choc / couple au-delà du
+# seuil : ajoutés en
 # v1 par reprises (affinage) ; getup_zero, de zéro avec tout, est resté à genoux. Le run v3 complet : progres 0,13 à
 # 3 M (v1 : 1,3). SIMPLE = False remet le jeu complet (pour l'affinage par reprise, plus tard).
 SIMPLE = True
@@ -262,7 +263,9 @@ class RelevageEnvV3(E2.RelevageEnv):
             "pose": -0.3 * min(float(e @ e), 5.0) * debout,
             "plat": 2.0 * h * h * (plat - 1.0),
             "smooth": -(0.05 if SIMPLE else K_SMOOTH) * float((a - self.a_prec) @ (a - self.a_prec)),
-            "calme": 0.0 if SIMPLE else -K_CALME * min(float(dq @ dq), 100.0) * debout,
+            "calme": -(0.01 if SIMPLE else K_CALME) * min(float(dq @ dq), 100.0) * debout,   # SIMPLE : max -1 < bonus 2 ;
+                                                                       # ne gêne pas la découverte ; v3 à 5 M : relevé mais
+                                                                       # piétine (2 pieds au sol 35 % du temps)
             "torque": -K_TORQUE * float(tau @ tau),
             "couple": 0.0 if SIMPLE else -K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum()),
             "borne": -K_BORNE * self.exces,
