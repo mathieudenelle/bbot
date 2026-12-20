@@ -61,6 +61,10 @@ SIMPLE = True
 # jeu complet (v1 ; torque/couple remis à l'échelle du servo réel)
 F_CHOC, K_CHOC, CHOC_MAX = G.F_CHOC, G.K_CHOC, G.CHOC_MAX      # 15 N, 1,0, 50
 K_SMOOTH, K_CALME, K_BORNE = G.K_SMOOTH, G.K_CALME, G.K_BORNE  # 0,1, 0,05, 0,1
+K_CONSIGNE = 0.1                     # vitesse de la consigne ENVOYÉE (après filtre et limiteur), en unités de MAX_DELTA :
+                                     # 12 servos en va-et-vient à pleine vitesse -> -1,2 / pas. Ajouté au fine-tuning
+                                     # (40 M) : 100 % de relevés, mais consigne en créneau ±5° à 25 Hz, ~2,8 N·m alternés
+                                     # debout (le servo simulé lisse, le vrai chaufferait et grésillerait).
 K_TORQUE = 0.0003                    # v1 : 0,002 avec ±2,2 N·m -> max 0,010 / servo ; ici max 0,012 à 6,4 N·m
 COUPLE_OK, K_COUPLE = 3.0, 0.035     # v1 : 1,5 N·m / 1,0 -> max 0,49 / servo ; ici (6,4 - 3)² x 0,035 = 0,40
                                      # politique aléatoire : -0,11 / servo / pas (v1 : -0,11) -> même pression
@@ -165,6 +169,7 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.a_prec = self.angle_vers_action(self.q_des)
         self.a_filtree = self.a_prec.copy()         # sur le Pi : même initialisation (pose mesurée au démarrage)
         self.exces = 0.0
+        self.dq_des = np.zeros(self.nu)
         self.tirer_delai(self.dr)
         self._robot = self._robot_tire()
         self._buf = np.zeros(self.n_total, np.float32)
@@ -227,7 +232,8 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.exces = float(np.sum(np.maximum(np.abs(brut) - 1.0, 0.0) ** 2))
         self.a_filtree = self.alpha * a + (1.0 - self.alpha) * self.a_filtree
         vise = self.action_vers_angle(self.a_filtree)
-        self.q_des = self.q_des + np.clip(vise - self.q_des, -MAX_DELTA, MAX_DELTA)
+        self.dq_des = np.clip(vise - self.q_des, -MAX_DELTA, MAX_DELTA)
+        self.q_des = self.q_des + self.dq_des
         self.d.ctrl[:] = self.q_des
 
         if self.dr:                                 # petites poussées rattrapables, seulement debout depuis 1 s
@@ -282,6 +288,7 @@ class RelevageEnvV3(E2.RelevageEnv):
             "torque": -K_TORQUE * float(tau @ tau),
             "couple": 0.0 if SIMPLE else -K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum()),
             "borne": -K_BORNE * self.exces,
+            "consigne": -K_CONSIGNE * float(np.square(self.dq_des / MAX_DELTA).sum()),
         }
         return float(sum(termes.values())), termes, debout
 
