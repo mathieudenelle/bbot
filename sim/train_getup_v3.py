@@ -124,6 +124,21 @@ class PlancherStd(BaseCallback):
         return True
 
 
+class RampeForce(BaseCallback):
+    """Budget de couple réaliste (getup_env_v3.regler_force) : de 0 à 1 sur `rampe` pas, ou d'emblée si rampe = 0."""
+    def __init__(self, rampe, deja=0):
+        super().__init__()
+        self.rampe, self.deja = rampe, deja
+
+    def _on_rollout_start(self):
+        x = 1.0 if self.rampe <= 0 else min(1.0, (self.num_timesteps - self.deja) / self.rampe)
+        self.training_env.env_method("regler_force", x)
+        self.logger.record("curriculum/force_reelle", x)
+
+    def _on_step(self):
+        return True
+
+
 class Test(BaseCallback):
     """Test régulier (nominal + randomisé) et meilleur modèle (réussite, puis temps de relevage)."""
     def __init__(self, out, tous_les):
@@ -191,6 +206,8 @@ if __name__ == "__main__":                 # obligatoire avec SubprocVecEnv
     ap.add_argument("--ckpt_tous_les", type=int, default=5_000_000)
     ap.add_argument("--std", type=float, default=None, help="reprise : relancer l'exploration à cet écart-type")
     ap.add_argument("--plancher", default=None, help="plancher de std 'début,fin' (défaut 0.35,0.10)")
+    ap.add_argument("--rampe_force", type=float, default=0.0,
+                    help="pas pour passer au couple réaliste (2,9 N·m) ; 0 = d'emblée")
     args = ap.parse_args()
     THREADS_MAJ = args.threads_maj
     if args.plancher:
@@ -236,7 +253,8 @@ if __name__ == "__main__":                 # obligatoire avec SubprocVecEnv
     ckpt = CheckpointCallback(save_freq=max(args.ckpt_tous_les // args.envs, 1), save_path=args.out,
                               name_prefix="ppo", save_vecnormalize=True)
     model.learn(total_timesteps=args.steps,
-                callback=[Journal(), PlancherStd(args.steps, deja), ckpt, Test(args.out, args.test_tous_les)],
+                callback=[Journal(), PlancherStd(args.steps, deja), RampeForce(args.rampe_force, deja), ckpt,
+                          Test(args.out, args.test_tous_les)],
                 tb_log_name=nom_run, reset_num_timesteps=not args.resume)
     model.save(f"{args.out}/final")
     venv.save(f"{args.out}/vecnormalize.pkl")

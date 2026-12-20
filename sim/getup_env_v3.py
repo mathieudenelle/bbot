@@ -61,6 +61,17 @@ SIMPLE = True
 # jeu complet (v1 ; torque/couple remis à l'échelle du servo réel)
 F_CHOC, K_CHOC, CHOC_MAX = G.F_CHOC, G.K_CHOC, G.CHOC_MAX      # 15 N, 1,0, 50
 K_SMOOTH, K_CALME, K_BORNE = G.K_SMOOTH, G.K_CALME, G.K_BORNE  # 0,1, 0,05, 0,1
+# BUDGET DE COUPLE RÉALISTE (20/12). Le modèle BAM extrapole un couple de blocage de 6,38 N·m ; la fiche STS3215 12 V
+# donne 30 kg·cm ≈ 2,9 N·m (jamais vérifié au-delà de 1,5 N·m au banc). La politique de 50 M passait 40-60 % du
+# relevage à 6,38 N·m sur les 12 servos à la fois (~35 A crête, fusible prévu 15 A).
+# -> moteur « affaibli » d'un facteur FORCE (couple max ET f.c.é.m. : même vitesse à vide ~5 rad/s, droite
+#    couple-vitesse de 2,9 N·m à ~5 rad/s), tiré x0,8-1,0 avec randomisation ; kp (petits signaux, vérifié au banc)
+#    inchangé. Montée progressive par regler_force() (callback de train_getup_v3.py --rampe_force).
+TAU_BLOCAGE = 2.9                    # N·m, fiche technique
+FORCE = TAU_BLOCAGE / S.tau_max()    # 0,45
+FORCE_DR = (0.8, 1.0)
+COURANT_MAX, K_COURANT = 15.0, 0.005 # A (fusible) ; courant total ≈ Σ|couple électromagnétique| / (≈1 N·m/A)
+COUPLE_OK_R, K_COUPLE_R = 2.0, 0.2   # par servo, au-delà de 2 N·m (chauffe) : max 0,16 / servo à 2,9 N·m
 K_CONSIGNE = 0.1                     # vitesse de la consigne ENVOYÉE (après filtre et limiteur), en unités de MAX_DELTA :
                                      # 12 servos en va-et-vient à pleine vitesse -> -1,2 / pas. Ajouté au fine-tuning
                                      # (40 M) : 100 % de relevés, mais consigne en créneau ±5° à 25 Hz, ~2,8 N·m alternés
@@ -94,6 +105,29 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.observation_space = spaces.Box(-np.inf, np.inf, (self.n_total,), np.float32)
         self.action_space = spaces.Box(-ACTION_MAX, ACTION_MAX, (self.nu,), np.float32)
         self.serie_debout_p = 0
+        self.rampe_force = 1.0               # 0 = modèle BAM complet (6,38 N·m), 1 = budget réaliste
+        self.courant = 0.0
+
+    def regler_force(self, x):
+        """Avancement du budget de couple réaliste (0 -> 1), appliqué au prochain reset."""
+        self.rampe_force = float(np.clip(x, 0.0, 1.0))
+
+    def tirer_dr(self, rng):
+        super().tirer_dr(rng)
+        cible = FORCE * (rng.uniform(*FORCE_DR) if self.dr else 1.0)
+        f = 1.0 + self.rampe_force * (cible - 1.0)
+        self.facteur_force = f
+        self.tau_max = self.tau_max * f
+        i = self.dofs_act
+        self.m.dof_damping[i] = S.VISQUEUX + (self.m.dof_damping[i] - S.VISQUEUX) * f
+        self.fcem_act = self.m.dof_damping[i] - S.VISQUEUX
+
+    def courant_total(self):
+        """Courant moteur total estimé (A) : couple électromagnétique (commande - f.c.é.m.) rapporté au couple de
+        blocage, x courant de blocage (12 V x 0,97 / 4,06 Ω ≈ 2,9 A, cohérent avec la fiche : ~1 A par N·m)."""
+        tau_em = self.d.actuator_force - self.fcem_act * self.d.qvel[self.dofs_act]
+        i_blocage = S.DUTY_MAX * S.V_NOM / S.R_MOT
+        return float((np.abs(tau_em) / self.tau_max).sum()) * i_blocage
 
     # ------------------------------------------------------------------ conversions (12 actionneurs)
     def action_vers_angle(self, a):
@@ -286,7 +320,9 @@ class RelevageEnvV3(E2.RelevageEnv):
                                                                        # ne gêne pas la découverte ; v3 à 5 M : relevé mais
                                                                        # piétine (2 pieds au sol 35 % du temps)
             "torque": -K_TORQUE * float(tau @ tau),
-            "couple": 0.0 if SIMPLE else -K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum()),
+            "couple": -self.rampe_force * K_COUPLE_R * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK_R, 0.0)).sum())
+            if SIMPLE else -K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum()),
+            "courant": -self.rampe_force * min(K_COURANT * max(0.0, self.courant_total() - COURANT_MAX) ** 2, 4.0),
             "borne": -K_BORNE * self.exces,
             "consigne": -K_CONSIGNE * float(np.square(self.dq_des / MAX_DELTA).sum()),
         }
