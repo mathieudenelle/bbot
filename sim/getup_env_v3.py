@@ -202,7 +202,7 @@ class RelevageEnvV3(E2.RelevageEnv):
             noms, p = zip(*DEPARTS.items())
             depart = noms[rng.choice(len(noms), p=np.array(p) / sum(p))]
         self.depart = depart
-        milieu, demi = (self.lo + self.hi) / 2, FRAC_PLAGE * (self.hi - self.lo) / 2
+        milieu, demi = (self.lo + self.hi) / 2, self.frac_plage(rng) * (self.hi - self.lo) / 2
         q0 = rng.uniform(milieu - demi, milieu + demi)
         lacet = E2.quat_lacet(rng.uniform(-np.pi, np.pi))
         z = 0.15 * G.ECH
@@ -304,6 +304,20 @@ class RelevageEnvV3(E2.RelevageEnv):
         p[61] = self.t / EP_LEN
         return p
 
+    def frac_plage(self, rng):
+        return FRAC_PLAGE
+
+    def poussees(self):
+        if self.dr:                                 # petites poussées rattrapables, seulement debout depuis 1 s
+            r = self.np_random
+            if (self.poussee_pas == 0 and self.serie_debout_p >= POUSSEE["apres"]
+                    and r.random() < POUSSEE["proba"]):
+                ang, f = r.uniform(0, 2 * np.pi), r.uniform(*POUSSEE["force"])
+                self.poussee = np.array([f * np.cos(ang), f * np.sin(ang), 0.0])
+                self.poussee_pas = POUSSEE["duree"]
+            self.d.xfrc_applied[self.torse, :3] = self.poussee if self.poussee_pas > 0 else 0.0
+            self.poussee_pas = max(0, self.poussee_pas - 1)
+
     # ------------------------------------------------------------------ step
     def step(self, action):
         brut = np.clip(np.asarray(action, dtype=np.float64), -ACTION_MAX, ACTION_MAX)
@@ -316,15 +330,7 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.q_des = self.q_des + self.dq_des
         self.d.ctrl[:] = self.q_des
 
-        if self.dr:                                 # petites poussées rattrapables, seulement debout depuis 1 s
-            r = self.np_random
-            if (self.poussee_pas == 0 and self.serie_debout_p >= POUSSEE["apres"]
-                    and r.random() < POUSSEE["proba"]):
-                ang, f = r.uniform(0, 2 * np.pi), r.uniform(*POUSSEE["force"])
-                self.poussee = np.array([f * np.cos(ang), f * np.sin(ang), 0.0])
-                self.poussee_pas = POUSSEE["duree"]
-            self.d.xfrc_applied[self.torse, :3] = self.poussee if self.poussee_pas > 0 else 0.0
-            self.poussee_pas = max(0, self.poussee_pas - 1)
+        self.poussees()
 
         self.physique_rapide()
         self.choc_max = max(self.choc_max, self.f_choc)
