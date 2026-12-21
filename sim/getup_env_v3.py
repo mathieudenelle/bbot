@@ -72,6 +72,11 @@ FORCE = TAU_BLOCAGE / S.tau_max()    # 0,45
 FORCE_DR = (0.8, 1.0)
 COURANT_MAX, K_COURANT = 15.0, 0.02  # A (fusible) ; courant total ≈ Σ|couple électromagnétique| / (≈1 N·m/A)
                                      # (0,005 : sans effet en 5 M, relevage encore à 22-25 A p95, 33 A max)
+K_DROIT = 20.0                       # debout : -K x (tangage² + roulis²) du torse (rad). À 65 M : torse penché de 4° sur le
+                                     # côté (roulis de hanche D à +20°, sa butée, au lieu de +12) -> -0,1 / pas ;
+                                     # avant, seuls vv² et pose le voyaient : ~-0,02 / pas, noyé dans le bruit
+K_BORNE_V3 = 1.0                     # 0,1 avant : action de roulis D à +1,12 (au-delà de ±1, coupée) = action « morte »,
+                                     # aucun signal pour la faire revenir ; x10 pour la ramener dans la plage
 K_INVERSION, INVERSION_MAX = 1.0, 3.0   # va-et-vient de la consigne : Σ max(0, -Δc(t)·Δc(t-1)) / MAX_DELTA²
                                      # ne coûte RIEN pour un geste rapide dans un sens, seulement l'oscillation à 25 Hz
                                      # (à 55 M debout : 1,2°/pas, 91 % d'inversions, ~9 A sans bouger)
@@ -154,6 +159,12 @@ class RelevageEnvV3(E2.RelevageEnv):
         i = self.dofs_act
         self.m.dof_damping[i] = S.VISQUEUX + (self.m.dof_damping[i] - S.VISQUEUX) * f
         self.fcem_act = self.m.dof_damping[i] - S.VISQUEUX
+
+    def inclinaison2(self):
+        """Tangage² + roulis² du torse (rad²) : verticale du monde vue dans le repère du torse."""
+        R = self.d.xmat[self.torse]
+        gx, gy, gz = R[6], R[7], R[8]                         # 3e ligne de R = composantes de z monde dans le torse
+        return float(np.arctan2(gx, gz) ** 2 + np.arctan2(gy, gz) ** 2)
 
     def courant_total(self):
         """Courant moteur total estimé (A) : couple électromagnétique (commande - f.c.é.m.) rapporté au couple de
@@ -358,7 +369,8 @@ class RelevageEnvV3(E2.RelevageEnv):
             "couple": -self.rampe_force * K_COUPLE_R * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK_R, 0.0)).sum())
             if SIMPLE else -K_COUPLE * float(np.square(np.maximum(np.abs(tau) - COUPLE_OK, 0.0)).sum()),
             "courant": -self.rampe_force * min(K_COURANT * max(0.0, self.courant_total() - COURANT_MAX) ** 2, 4.0),
-            "borne": -K_BORNE * self.exces,
+            "borne": -K_BORNE_V3 * self.exces,
+            "droit": -K_DROIT * self.inclinaison2() * debout,
             "consigne": -K_CONSIGNE * float(np.square(self.dq_des / MAX_DELTA).sum()),
             "inversion": -min(K_INVERSION * float(np.maximum(-self.dq_des * self.dq_des_prec, 0.0).sum())
                               / MAX_DELTA ** 2, INVERSION_MAX),
