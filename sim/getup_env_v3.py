@@ -139,6 +139,7 @@ class RelevageEnvV3(E2.RelevageEnv):
                 rappel()
         d.ctrl[:] = nouvelle
         self.ctrl_prec = nouvelle
+        self._ct = None                                       # contacts en cache : à recalculer (oublié le 21/12)
 
     def regler_force(self, x):
         """Avancement du budget de couple réaliste (0 -> 1), appliqué au prochain reset."""
