@@ -112,6 +112,34 @@ class RelevageEnvV3(E2.RelevageEnv):
         self.rampe_force = 1.0               # 0 = modèle BAM complet (6,38 N·m), 1 = budget réaliste
         self.courant = 0.0
 
+    def physique_rapide(self):
+        """= RelevageEnv.physique_rapide (v2), plus un rappel optionnel après chaque pas physique de 2 ms
+        (self.rappel_sous_pas : viewer au ralenti fluide). Rien de changé pour l'entraînement."""
+        d, m = self.d, self.m
+        nouvelle = d.ctrl.copy()
+        k = self.k_delai
+        if self.p_gigue and self.np_random.random() < self.p_gigue:
+            k += int(self.np_random.integers(0, S.GIGUE_MAX + 1))
+        k = min(k, S.DELAI_MAX)
+        pas_max = self.vmax * m.opt.timestep
+        lisse = self.ctrl_lisse
+        rappel = getattr(self, "rappel_sous_pas", None)
+        self.f_choc = 0.0
+        for j in range(G.DECIM):
+            cible = self.ctrl_prec if j < k else nouvelle
+            np.clip(cible - lisse, -pas_max, pas_max, out=self._tmp)
+            lisse += self._tmp
+            d.ctrl[:] = lisse
+            mujoco.mj_step(m, d)
+            if d.ncon and d.qpos[2] <= 0.16:                  # tête/torse ne peuvent toucher que torse bas
+                f = self.force_interdite_rapide()
+                if f > self.f_choc:
+                    self.f_choc = f
+            if rappel is not None:
+                rappel()
+        d.ctrl[:] = nouvelle
+        self.ctrl_prec = nouvelle
+
     def regler_force(self, x):
         """Avancement du budget de couple réaliste (0 -> 1), appliqué au prochain reset."""
         self.rampe_force = float(np.clip(x, 0.0, 1.0))
