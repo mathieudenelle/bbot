@@ -73,8 +73,11 @@ class BNO085:
             m = struct.pack("<HBB", len(donnees) + 4, canal, self.seq[canal]) + bytes(donnees)
             self.seq[canal] = (self.seq[canal] + 1) & 0xFF
             sortie[:len(m)] = m
+        reveillee = self.pret()
         r = bytes(self.spi.xfer2(sortie))
         self.dernier = r
+        if len(self.journal) < 60:
+            self.journal.append((time.perf_counter() - self.t_reset, reveillee, bytes(sortie[:12]), r[:16]))
         long, canal = struct.unpack("<HB", r[:3])
         suite, long = bool(long & 0x8000), long & 0x7FFF
         if long < 4 or long == 0x7FFF or canal > 5:            # rien à dire, ou ligne muette (tout à 0 ou à 255)
@@ -89,8 +92,8 @@ class BNO085:
     def _message(self, canal, d):
         if canal == 2 and len(d) >= 16 and d[0] == 0xF8 and self.version is None:
             self.version = f"{d[2]}.{d[3]}.{struct.unpack('<H', d[12:14])[0]} (pièce {struct.unpack('<I', d[4:8])[0]})"
-        elif canal == 1 and d[:1] == b"\x01":
-            self.vu_reset += 1
+        elif canal == 0:
+            self.presentee = True                              # fin de la présentation envoyée au démarrage
         elif canal in (3, 4):
             i = 0
             while i < len(d):
@@ -118,25 +121,30 @@ class BNO085:
 
     def demarrer(self):
         cause = ""
-        for _ in range(4):
+        for essai_n in range(4):
             self.a_envoyer, self.partiel, self.seq = [], {}, [0] * 6
-            self.recus, self.dernier, self.vu_reset = 0, b"", 0
+            self.recus, self.dernier, self.presentee, self.journal = 0, b"", False, []
             self.gravite = self.gyro = self.accel = None
             self.g.gpio_write(self.puce, RST, 0)
             time.sleep(0.02)
             self.g.gpio_write(self.puce, RST, 1)
+            self.t_reset = time.perf_counter()
             if not self.attendre(1.0):
                 cause = "INT ne descend jamais après le redémarrage : alimentation (VCC, GND), fils INT ou RST"
                 continue
-            fin, demande = time.perf_counter() + 2.0, False
+            # Sans capteur actif la puce s'endort et IGNORE les ordres. On les glisse donc dans les échanges qu'ELLE
+            # demande (INT bas), dès la fin de sa présentation ; un essai sur deux : dès le tout premier échange.
+            fin, t_ordres = time.perf_counter() + 2.0, None
             while time.perf_counter() < fin:
-                libre = not self.attendre(0.1)
-                if not demande and (self.vu_reset or libre):   # l'IMU a fini de se présenter
-                    demande = True
-                    self.a_envoyer.append((2, b"\xF9\x00"))
-                    for q in (ROTATION, GYRO, ACCEL):
-                        self._activer(q)
-                if not libre or self.a_envoyer:
+                bas, t = self.attendre(0.05), time.perf_counter()
+                if (self.presentee or essai_n % 2) and not self.a_envoyer and (t_ordres is None or t - t_ordres > 0.4):
+                    t_ordres = t
+                    for q, vu in ((GYRO, self.gyro), (ROTATION, self.gravite), (ACCEL, self.accel)):
+                        if vu is None:
+                            self._activer(q)
+                    if self.version is None:
+                        self.a_envoyer.append((2, b"\xF9\x00"))
+                if bas or (self.a_envoyer and t - t_ordres > 0.2):   # dernier recours : envoi sans invitation
                     self._echange()
                 if self.gravite and self.gyro and self.accel:
                     self.compte = dict.fromkeys(self.compte, 0)
@@ -146,7 +154,9 @@ class BNO085:
                 cause = (f"INT réagit mais les données sont illisibles ({self.dernier[:8].hex(' ')}) : "
                          "PS0 ET PS1 au 3,3 V ? fils SDA (21), SCL (23), CS (24) ?")
             else:
-                cause = f"l'IMU parle ({self.recus} messages) mais n'obéit pas : fil ADD/ADO (broche 19) ?"
+                cause = f"l'IMU parle ({self.recus} messages) mais n'obéit pas. Envoie-moi tout le journal ci-dessus."
+        for t, bas, tx, rx in self.journal:
+            print(f"{1000 * t:7.1f} ms  INT {'bas ' if bas else 'HAUT'}  envoyé {tx.hex(' ') if any(tx) else '-':35s}  reçu {rx.hex(' ')}")
         raise ErreurIMU(cause)
 
     def lire(self, delai=0.03):
