@@ -20,6 +20,10 @@ ACCEL, GYRO, ROTATION = 0x01, 0x02, 0x08  # rotation « game » : fusion accél�
 LONGUEUR = {0x01: 10, 0x02: 10, 0x03: 10, 0x04: 10, 0x05: 14, 0x06: 10, 0x08: 12, 0xFB: 5, 0xFA: 5}
 
 
+CAUSE = {1: "coupure d'ALIMENTATION -> fils VCC (17) ou GND (25)", 2: "redémarrage interne", 3: "chien de garde interne",
+         4: "impulsion sur RST -> fil RST (18)", 5: "autre"}
+
+
 class ErreurIMU(Exception):
     pass
 
@@ -46,7 +50,8 @@ class BNO085:
         self.periode_us = int(1e6 / hz)
         self.gravite = self.gyro = self.accel = None
         self.compte = {ACCEL: 0, GYRO: 0, ROTATION: 0}
-        self.version, self.t_mesure, self.redemarrages = None, 0.0, 0
+        self.version, self.t_mesure = None, 0.0
+        self.en_marche, self.pannes, self.cause = False, [], None
         self.demarrer()
 
     def fermer(self):
@@ -90,10 +95,18 @@ class BNO085:
             self._message(canal, self.partiel.pop(canal))
 
     def _message(self, canal, d):
-        if canal == 2 and len(d) >= 16 and d[0] == 0xF8 and self.version is None:
+        if canal == 2 and len(d) >= 16 and d[0] == 0xF8 and self.cause is None:
+            self.cause = d[1]
+            if self.toute_seule:                               # réponse après un redémarrage qu'on n'a pas demandé
+                self.pannes.append(CAUSE.get(d[1], f"cause {d[1]}"))
             self.version = f"{d[2]}.{d[3]}.{struct.unpack('<H', d[12:14])[0]} (pièce {struct.unpack('<I', d[4:8])[0]})"
         elif canal == 0:
             self.presentee = True                              # fin de la présentation envoyée au démarrage
+            if self.en_marche:                                 # elle vient de redémarrer TOUTE SEULE : on réactive tout
+                self.seq, self.cause, self.toute_seule = [0] * 6, None, True
+                self.a_envoyer = [(2, b"\xF9\x00")]
+                for q in (GYRO, ROTATION, ACCEL):
+                    self._activer(q)
         elif canal in (3, 4):
             i = 0
             while i < len(d):
@@ -119,11 +132,11 @@ class BNO085:
     def _activer(self, quoi):
         self.a_envoyer.append((2, struct.pack("<BBBHIII", 0xFD, quoi, 0, 0, self.periode_us, 0, 0)))
 
-    def demarrer(self):
-        cause = ""
+    def demarrer(self, silencieux=False):
+        cause, self.en_marche, self.toute_seule = "", False, False
         for essai_n in range(4):
             self.a_envoyer, self.partiel, self.seq = [], {}, [0] * 6
-            self.recus, self.dernier, self.presentee, self.journal = 0, b"", False, []
+            self.recus, self.dernier, self.presentee, self.journal, self.cause = 0, b"", False, [], None
             self.gravite = self.gyro = self.accel = None
             self.g.gpio_write(self.puce, RST, 0)
             time.sleep(0.02)
@@ -148,26 +161,37 @@ class BNO085:
                     self._echange()
                 if self.gravite and self.gyro and self.accel:
                     self.compte = dict.fromkeys(self.compte, 0)
-                    self.redemarrages += 1
+                    self.en_marche, self.t_mesure = True, time.perf_counter()
                     return
             if self.recus == 0:
                 cause = (f"INT réagit mais les données sont illisibles ({self.dernier[:8].hex(' ')}) : "
                          "PS0 ET PS1 au 3,3 V ? fils SDA (21), SCL (23), CS (24) ?")
             else:
                 cause = f"l'IMU parle ({self.recus} messages) mais n'obéit pas. Envoie-moi tout le journal ci-dessus."
-        for t, bas, tx, rx in self.journal:
+        for t, bas, tx, rx in ([] if silencieux else self.journal):
             print(f"{1000 * t:7.1f} ms  INT {'bas ' if bas else 'HAUT'}  envoyé {tx.hex(' ') if any(tx) else '-':35s}  reçu {rx.hex(' ')}")
         raise ErreurIMU(cause)
 
-    def lire(self, delai=0.03):
-        """Vide les mesures en attente ; False si l'IMU est restée muette pendant `delai` s."""
-        if not self.attendre(delai):
-            return False
-        for _ in range(8):
+    def lire(self, delai=0.03, relance=False):
+        """Vide les mesures en attente ; False si l'IMU est restée muette pendant `delai` s.
+        relance=True : après 0,15 s sans mesure, la redémarre (bloque ~0,3 s, à ne pas faire en plein mouvement)."""
+        ok = self.attendre(delai)
+        for _ in range(8 if ok else 0):
             self._echange()
             if not self.attendre(0.0005):
                 break
-        return True
+        if relance and time.perf_counter() - self.t_mesure > 0.15:
+            avant = dict(self.compte)
+            self._echange()                                    # elle parle encore, sans que INT le signale ?
+            parle = self.compte != avant
+            muet = len(set(self.dernier)) == 1
+            self.pannes.append("elle parle mais INT ne bouge plus -> fil INT (22)" if parle else
+                               f"muette, INT {'BAS' if self.pret() else 'haut'}, reçu {self.dernier[:4].hex(' ')} -> "
+                               + ("SCL (23), SDA (21), CS (24) ou alimentation" if self.pret() or not muet
+                                  else "endormie ou débranchée : VCC, GND, RST"))
+            self.demarrer(silencieux=True)
+            return False
+        return ok
 
 
 # ====================================================================== essais
@@ -201,7 +225,7 @@ def essai(imu, duree=5.0):
     hz = {q: c / dt for q, c in imu.compte.items()}
     lignes = [
         ("cadence", min(hz.values()) > 80, f"rotation {hz[ROTATION]:.0f}, gyro {hz[GYRO]:.0f}, accéléro {hz[ACCEL]:.0f} Hz (demandé 100)"),
-        ("trous", pire < 0.03 and muet == 0, f"plus long silence {1000 * pire:.0f} ms, lectures vides {muet}"),
+        ("trous", pire < 0.03 and muet == 0 and not imu.pannes, f"plus long silence {1000 * pire:.0f} ms, lectures vides {muet}, coupures {len(imu.pannes)}"),
         ("gyro immobile", max(map(abs, w)) < 0.03 and bruit < 0.03, f"moyenne {max(map(abs, w)):.4f}, bruit {bruit:.4f} rad/s"),
         ("accéléromètre", 9.3 < na < 10.3, f"norme {na:.2f} m/s² (attendu 9,81)"),
         ("cohérence", ecart < 4, f"{ecart:.1f}° entre la gravité calculée et l'accéléromètre")]
@@ -213,14 +237,21 @@ def essai(imu, duree=5.0):
 
 def direct(imu):
     print("À plat, composants vers le haut : gravité ≈ [0, 0, -1]. Incline et tourne la carte. Ctrl+C pour finir.")
-    t = 0.0
+    t, vues, t0 = 0.0, 0, time.perf_counter()
     while True:
-        ok = imu.lire(0.2)
-        if time.perf_counter() - t > 0.1:
+        try:
+            imu.lire(0.05, relance=True)
+        except ErreurIMU as e:
+            print(f"\n{time.perf_counter() - t0:6.1f} s  ne redémarre pas : {e}")
+            continue
+        for p in imu.pannes[vues:]:
+            print(f"\n{time.perf_counter() - t0:6.1f} s  COUPURE n°{vues + 1} : {p}")
+            vues += 1
+        if time.perf_counter() - t > 0.1 and imu.gravite and imu.gyro:
             t = time.perf_counter()
             g, w = imu.gravite, imu.gyro
             print(f"gravité [{g[0]:+.2f} {g[1]:+.2f} {g[2]:+.2f}]   incliné {math.degrees(math.acos(max(-1, min(1, -g[2])))):5.1f}°   "
-                  f"gyro °/s [{' '.join(f'{math.degrees(x):+6.0f}' for x in w)}]   {'' if ok else 'MUETTE'}    ", end="\r", flush=True)
+                  f"gyro °/s [{' '.join(f'{math.degrees(x):+6.0f}' for x in w)}]   coupures {vues}    ", end="\r", flush=True)
 
 
 if __name__ == "__main__":
