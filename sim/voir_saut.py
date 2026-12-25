@@ -1,6 +1,6 @@
 """
 voir_saut.py — regarder le saut (fenêtre MuJoCo, sur le PC).
-  python voir_saut.py --run runs_serveur/sim/runs/saut_v2            # dernier checkpoint (Syncthing)
+  python voir_saut.py --run runs_serveur/sim/runs/saut_v3            # dernier checkpoint (Syncthing)
   python voir_saut.py --zip .../robot/best_model.zip --reel
 Touches : Espace = SAUTE   Suppr = recommencer   Inser = robot réel (randomisation) oui/non   Fin = ralenti x1/x4/x16
 """
@@ -18,10 +18,10 @@ from saut_env import SautEnv
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--run", default="runs_serveur/sim/runs/saut_v2")
+    ap.add_argument("--run", default="runs_serveur/sim/runs/saut_v3")
     ap.add_argument("--zip", default=None)
     ap.add_argument("--reel", action="store_true")
-    ap.add_argument("--aide", type=float, default=0.0, help="aide pendant le saut (0,5 = étape découverte)")
+    ap.add_argument("--aide", type=float, default=0.0, help="force vers le haut pendant le saut (fraction du poids)")
     args = ap.parse_args()
     z = args.zip or dernier(args.run)
     print("modèle", z)

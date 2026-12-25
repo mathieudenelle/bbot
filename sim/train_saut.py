@@ -1,17 +1,16 @@
 """
-train_saut.py — SAUT : un run sans surveillance, à partir du relevage v4 (runs/getup_v4/robot/best_model.zip).
+train_saut.py — SAUT v3 : checkpoint 27,5 M de la v2 + geste de référence (saut_ref.csv).
 
-  étape        ce qui change                                            leçon des runs précédents
-  decouverte   aide 50 % du poids pendant le saut, couple BAM            découvrir d'abord, contraindre ensuite
-  sans_aide    aide -> 0 sur un calendrier, pas « à la réussite »        relevage v2 : aide jamais retirée, 60 M perdus
-  couple       6,4 -> 2,9 N·m en 15 M                                    le couple BAM n'existe sans doute pas
-  propre       + réception douce, symétrie, effort                       pénalités dès le début = il ne bouge plus
-  robustesse   randomisation v4 complète, jusqu'à l'heure de fin         lr et std baissent les 90 dernières minutes
+  étape        ce qui change                                            pourquoi
+  reference    couple réaliste, petite randomisation                     la référence décolle déjà : apprendre à la réussir
+  hauteur      randomisation à 50 %                                      sauter plus haut et retomber à sa place
+  propre       + réception douce, symétrie, effort                       pénalités seulement quand le saut est acquis
+  robustesse   randomisation v4 complète, jusqu'à l'heure de fin         (Li et al. : randomisation en dernier)
 
-Passage sur TEST sans bruit d'exploration ; robot qui ne tient plus debout -> retour au dernier bon modèle ; plantage ->
---auto ; aucun saut découvert -> code 3 (lancer_saut.sh relance avec plus d'aide).
-  python train_saut.py --envs 16 --out runs/saut_v2 --fin 2026-12-26T08:00      # heure de PARIS
-Arrêt propre avant l'heure (test final + examen) :  touch runs/saut_v2/STOP
+Passage sur TEST sans bruit d'exploration ; robot qui ne tient plus debout OU NE DÉCOLLE PLUS -> retour au dernier bon modèle ; plantage ->
+--auto ; aucun saut réussi -> code 3 (lancer_saut.sh relance avec un peu d'aide).
+  python train_saut.py --envs 16 --out runs/saut_v3 --fin 2026-12-26T18:00      # heure de PARIS
+Arrêt propre avant l'heure (test final + examen) :  touch runs/saut_v3/STOP
 """
 import argparse
 import datetime
@@ -39,15 +38,13 @@ from train_getup_v4 import dernier_complet, etat_de, vecnorm_de
 import train_getup_v3 as T3
 
 M = 1_000_000
-_a = dict(DEPART, aide=0.0)
-_c = dict(_a, force=1.0, dr=0.4)
-_p = dict(_c, propre=1.0)
+_h = dict(DEPART, dr=0.5)
+_p = dict(_h, propre=1.0)
 saute = lambda s, x: s["reussi"] >= x
 #        nom           réglages  std   rampe   min      max     condition de passage
-ETAPES = [("decouverte", DEPART, 0.14, 0,      4 * M,   20 * M, lambda n, d: saute(n, 0.8) and n["garde"] >= 8),
-          ("sans_aide",  _a,     0.12, 10 * M, 12.5 * M, 25 * M, lambda n, d: saute(n, 0.8)),
-          ("couple",     _c,     0.10, 15 * M, 20 * M,  35 * M, lambda n, d: saute(n, 0.8) and saute(d, 0.5)),
-          ("propre",     _p,     0.08, 5 * M,  10 * M,  20 * M, lambda n, d: saute(n, 0.9) and saute(d, 0.6)),
+ETAPES = [("reference",  DEPART, 0.12, 0,      5 * M,   15 * M, lambda n, d: saute(n, 0.9) and saute(d, 0.6)),
+          ("hauteur",    _h,     0.12, 5 * M,  10 * M,  25 * M, lambda n, d: saute(n, 0.9) and saute(d, 0.6)),
+          ("propre",     _p,     0.08, 7.5 * M, 10 * M, 25 * M, lambda n, d: saute(n, 0.9) and saute(d, 0.7)),
           ("robustesse", FINAL,  0.06, 10 * M, 0,       0,      lambda n, d: False)]
 STD_FIN, FIN_DOUCE, CHAUFFE = 0.03, 90 * 60, int(os.environ.get("CHAUFFE", 300_000))
 
@@ -55,6 +52,13 @@ STD_FIN, FIN_DOUCE, CHAUFFE = 0.03, 90 * 60, int(os.environ.get("CHAUFFE", 300_0
 def greffer(z, model, venv):
     """Copie le relevage v4 (42 | 62 privilégiées) dans le réseau du saut ; nouvelles entrées : poids nuls."""
     src = PPO.load(z, device="cpu", custom_objects={"learning_rate": 0.0, "lr_schedule": lambda _: 0.0})
+    if src.observation_space.shape == model.observation_space.shape:      # modèle de saut : copie complète
+        model.policy.load_state_dict(src.policy.state_dict())
+        with open(vecnorm_src(z), "rb") as f:
+            vn = pickle.load(f)
+        venv.obs_rms, venv.ret_rms = vn.obs_rms, vn.ret_rms
+        venv.ret_rms.count = 1e5
+        return
     n_priv = V.E3.N_PRIV
     pi, vf = np.arange(V.N_BASE), np.r_[np.arange(V.N_BASE), V.N_ACTEUR + np.arange(n_priv)]
     a, b = src.policy.state_dict(), model.policy.state_dict()
@@ -181,9 +185,9 @@ class Pilote(BaseCallback):
         self.ecrire(f"randomisé : {phrase(d)} | aide {cfg['aide']:.2f} force {cfg['force']:.2f} std {std:.3f} [{time.time() - t0:.0f} s]")
         fait = self.num_timesteps - e["debut"]
 
-        if n["debout"] < 0.5 or d["debout"] < 0.4:               # ne retombe plus debout
+        if n["debout"] < 0.5 or d["debout"] < 0.4 or n["garde"] < 1000 * V.SEUIL:   # tombe, ou ne décolle plus (v2)
             e["chutes"] += 1
-            if e["i"] >= 1 and e["chutes"] >= 4 and e["bon"] and e["retours"] < 4:
+            if e["chutes"] >= 3 and e["bon"] and e["retours"] < 4:
                 self.ecrire(f"!!! effondrement : retour à {e['bon']}")
                 self.model.set_parameters(e["bon"], device="cpu")
                 with open(vecnorm_de(e["bon"]), "rb") as f:
@@ -196,19 +200,19 @@ class Pilote(BaseCallback):
                 return True
         else:
             e["chutes"] = 0
-        if nom == "decouverte" and fait >= maxi and n["reussi"] < 0.3:
-            self.ecrire("!!! aucun saut découvert -> relance avec plus d'aide")
+        if nom == "reference" and fait >= maxi and n["reussi"] < 0.3:
+            self.ecrire("!!! aucun saut réussi -> relance avec un peu d'aide")
             self.code = 3
             return False
         i, av = e["i"], self.avance()
-        sain = n["debout"] >= 0.8 and d["debout"] >= 0.6 and n["garde"] > 1.0
+        sain = n["reussi"] >= 0.7 and d["debout"] >= 0.6
         if sain:
             e.update(bon=os.path.join(self.out, f"ppo_{self.num_timesteps}_steps.zip"), bon_i=i, bon_avance=av)
         if not dernier and fait >= mini and av >= 1.0:
             if ok(n, d):
                 self.ecrire("test réussi")
                 self.passer(i + 1)
-            elif fait >= maxi and n["debout"] >= 0.6:
+            elif fait >= maxi and n["reussi"] >= 0.5:
                 self.ecrire("durée max, on continue quand même")
                 self.passer(i + 1)
         meilleur = dernier and note(n, d) > e["meilleur"]
@@ -226,11 +230,11 @@ if __name__ == "__main__":
     torch.set_num_threads(1)
     ap = argparse.ArgumentParser()
     ap.add_argument("--envs", type=int, default=16)
-    ap.add_argument("--out", default="runs/saut_v2")
-    ap.add_argument("--fin", required=True, help="heure de Paris : 2026-12-26T08:00")
-    ap.add_argument("--base", default="runs/getup_v4/robot/best_model.zip")
+    ap.add_argument("--out", default="runs/saut_v3")
+    ap.add_argument("--fin", required=True, help="heure de Paris : 2026-12-26T18:00")
+    ap.add_argument("--base", default="runs/saut_v2/ppo_27500016_steps.zip")
     ap.add_argument("--auto", action="store_true", help="reprendre au dernier checkpoint complet")
-    ap.add_argument("--aide", type=float, default=0.5)
+    ap.add_argument("--aide", type=float, default=0.0)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--graine", type=int, default=0)
     ap.add_argument("--threads_maj", type=int, default=max(1, os.cpu_count() or 4))

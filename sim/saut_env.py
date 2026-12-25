@@ -9,8 +9,7 @@ Récompense
   hors saut : exactement celle du relevage v4 (debout, calme, droit...).
   pendant le saut (0,9 s) : « debout » et « progrès » remplacés par un forfait (sauter ne coûte rien par rapport à rester
   immobile), pénalités d'effort allégées, et :
-    elan      hausse du record d'APOGÉE PRÉVUE du centre de masse (z + vz²/2g) : signal dense dès l'impulsion ; un
-              record ne se paie qu'une fois, donc piétiner ou sautiller ne rapporte rien
+    elan      hausse du record de temps de vol (aucun contact au sol) ; un record ne se paie qu'une fois
     vol       hausse du record de garde au sol (point le plus bas des 2 semelles, aucun contact au sol)
     reception après le saut : bonus par pas DEBOUT, proportionnel à la garde atteinte -> il faut retomber sur ses pieds
               (vu en recherche de geste : sinon il « saute » en se laissant tomber jambes repliées)
@@ -24,8 +23,22 @@ pied, bond de 12 cm en avant, lacet jusqu'à 57° avec randomisation. Rien ne l'
   - symétrie forte des 5 paires d'articulations pendant le saut ; écart à la position et au cap de départ pénalisé ;
   - bonus de réception réduit si le robot n'est pas retombé à sa place ; un saut n'est « réussi » qu'avec tout cela.
 
+v3 (25/12 soir). La v2 sautait à deux pieds (~15 mm à 17,5 M, couple BAM), puis la garde a fondu avec le couple :
+13,9 -> 10,2 -> 6,3 -> 1,8 mm à 2,9 N·m. Elle ne faisait plus que monter/descendre, car « élan » payait la hauteur du corps
+PIEDS AU SOL et que « dérive » + « symétrie » coûtaient plus que ce qu'un petit saut rapportait. ->
+  - départ : checkpoint 27,5 M de la v2, qui saute encore à 2,9 N·m (4,6 mm, 49 ms) : c'est la récompense qui a tué le saut ;
+  - GESTE DE RÉFÉRENCE (saut_ref.csv, saut_reference.py), optimisé au couple réaliste avec cette politique dans la boucle et
+    ajouté à l'action pendant le saut (action = politique + référence ; résiduel, Xie 2018). Li et al. 2023 (Cassie) partent
+    aussi d'un unique saut de référence ; chez eux le résiduel est mauvais car la référence est infaisable : ici elle saute ;
+  - élan payé SEULEMENT EN VOL, au temps de vol (équivalent balistique de la hauteur, h = g·t²/8 ; « Jumper », arXiv
+    2510.24584, densifie aussi sa récompense par la balistique) : monter sans décoller rapporte 0 ;
+  - pas de décollage = pénalité franche en fin de fenêtre ; dérive et symétrie ramenées sous le gain d'un petit saut ;
+  - couple réaliste dès le début, plus d'aide : la référence remplace ces deux béquilles.
+
 Tests rapides :  python saut_env.py
 """
+import os
+
 import mujoco
 import numpy as np
 from gymnasium import spaces
@@ -40,7 +53,8 @@ T_BONUS = 60                         # pas (1,2 s) de bonus de réception après
 N_BASE, N_PLUS, N_PRIV_PLUS = 42, 2, 6
 N_ACTEUR = N_BASE + N_PLUS
 N_TOTAL = N_ACTEUR + E3.N_PRIV + N_PRIV_PLUS
-K_ELAN, K_VOL = 1500.0, 6000.0       # par mètre
+K_ELAN, K_VOL = 1000.0, 9000.0       # par seconde de vol, par mètre de garde
+RATE = 40.0                          # pas de vol au bout de la fenêtre
 VV_MIN = 0.85                        # torse à moins de ~32° : au-delà ce n'est plus un saut mais une chute
 SEUIL = 0.003                        # m : saut compté au-dessus de 3 mm de garde
 APPUI_SEUL_MAX = 3                   # pas de 20 ms tolérés avant le vol avec un pied au sol et l'autre LEVÉ (v1 : ~13)
@@ -48,7 +62,9 @@ PIED_LEVE = (0.008, 0.005)           # m : « levé » (propre 0 -> 1). Pas le s
                                      # d'exploration et annulait 80-90 % des essais
 DIST_MAX, LACET_MAX = 0.04, np.radians(20)   # « sur place »
 FINAL = dict(V.FINAL, aide=0.0, propre=1.0)
-DEPART = dict(V.FINAL, aide=0.5, propre=0.0, force=0.0, dr=0.2)
+DEPART = dict(V.FINAL, aide=0.0, propre=0.0, force=1.0, dr=0.2)
+_f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saut_ref.csv")
+REF = np.loadtxt(_f, delimiter=",") if os.path.exists(_f) else np.zeros((T_SAUT, 12))   # 45 x 12, en unités d'action
 DEPARTS = {"debout": 0.80, "chute": 0.08, "dos": 0.04, "ventre": 0.04, "aleatoire": 0.04}
 melange = V.melange
 
@@ -73,7 +89,7 @@ class SautEnv(V.RelevageEnvV4):
         self.vol_pas = self.vol_max = 0.0
         self.f_sol = 0.0
         self.sauts, self.pret = [], 0
-        self.p0, self.cap0, self.seul, self.valide, self.fini = np.zeros(2), 0.0, 0, True, False
+        self.p0, self.cap0, self.seul, self.valide, self.fini, self.record_v = np.zeros(2), 0.0, 0, True, False, 0.0
 
     def reset(self, seed=None, options=None):
         options = dict(options or {})
@@ -91,7 +107,7 @@ class SautEnv(V.RelevageEnvV4):
         self.record_e = self.record_g = self.vol_pas = self.vol_max = 0.0
         self.f_reception = 0.0
         self.p0, self.cap0 = self.d.subtree_com[self.torse][:2].copy(), self.cap()
-        self.seul, self.valide, self.fini = 0, True, False
+        self.seul, self.valide, self.fini, self.record_v = 0, True, False, 0.0
 
     def cap(self):
         R = self.d.xmat[self.torse]
@@ -138,12 +154,20 @@ class SautEnv(V.RelevageEnvV4):
         n = d.ncon
         sol = np.flatnonzero((d.contact.geom[:n] == self.sol).any(axis=1)) if n else ()
         if len(sol) == 0:
+            z = float(d.subtree_com[self.torse][2])
+            if self.vol_pas == 0.0:
+                self.z_vol = z
+            self.record_e = max(self.record_e, z - self.z_vol)
             self.vol_pas += 0.002
             if d.xmat[self.torse][8] > VV_MIN:
                 self.g_pas = max(self.g_pas, self.garde())
                 self.vol_max = max(self.vol_max, self.vol_pas)
         else:
             self.vol_pas = 0.0
+            c = d.contact.geom[sol]
+            autre = np.where(c[:, 0] == self.sol, c[:, 1], c[:, 0])
+            if not np.isin(autre, self.pied_geoms).all():     # genou, tibia, torse au sol : ce n'est pas un saut
+                self.valide = False
             if self.record_g > 0:                             # réception : force totale du sol
                 f = 0.0
                 for i in sol:
@@ -181,7 +205,7 @@ class SautEnv(V.RelevageEnvV4):
     def _recompense(self, a):
         _, T, debout = super()._recompense(a)
         d, p = self.d, self.c["propre"]
-        T.update(elan=0.0, vol=0.0, reception=0.0, derive=0.0, sym=0.0, impact=0.0, seul=0.0)
+        T.update(elan=0.0, vol=0.0, reception=0.0, derive=0.0, sym=0.0, impact=0.0, seul=0.0, rate=0.0)
         if self.en_saut:
             vv = max(float(d.xmat[self.torse][8]), 0.0)
             mujoco.mj_subtreeVel(self.m, d)
@@ -198,27 +222,31 @@ class SautEnv(V.RelevageEnvV4):
                     self.seul += 1
                     self.valide = self.valide and self.seul <= APPUI_SEUL_MAX
             if vv > VV_MIN and self.valide and not self.fini:
-                e = min(float(d.subtree_com[self.torse][2]) + max(v[2], 0.0) ** 2 / 19.62 - self.z0, 0.10)
-                if e > self.record_e:
-                    T["elan"], self.record_e = K_ELAN * (e - self.record_e), e
                 g = min(self.g_pas, 0.06)
                 if g > self.record_g:
                     T["vol"], self.record_g = K_VOL * (g - self.record_g), g
+                if self.vol_max > self.record_v:              # temps de vol : continu dès 2 ms, nul pieds au sol
+                    dv = min(self.vol_max, 0.25) - min(self.record_v, 0.25)
+                    T["elan"], self.record_v = K_ELAN * dv, self.vol_max
+            if self.t_saut == T_SAUT - 1 and self.record_g <= SEUIL:
+                T["rate"] = -RATE
             if pieds and self.record_g > SEUIL and self.vol_pas == 0:
                 self.fini = True                 # retombé : un seul vol payé par saut (pas de petit bond puis grand bond)
             dist, lacet = self.ecart()
-            T["derive"] = -min((dist / 0.05) ** 2 + (lacet / 0.35) ** 2, 4.0)
+            T["derive"] = -0.5 * min((dist / 0.05) ** 2 + (lacet / 0.35) ** 2, 4.0)
             q = d.qpos[self.qadr]
-            T["sym"] = -(1.0 + p) * min(float(np.square(q[self.i_g] - self.miroir * q[self.i_d]).sum()), 2.0)
+            T["sym"] = -(0.2 + 0.6 * p) * min(float(np.square(q[self.i_g] - self.miroir * q[self.i_d]).sum()), 2.0)
             T["impact"] = -(0.02 + 0.06 * p) * min(max(0.0, self.f_sol - 60.0), 100.0)
             self.f_reception = max(self.f_reception, self.f_sol)
-        elif self.t_apres < T_BONUS and self.droit() and self.pieds_au_sol() == 2:
+        elif self.t_apres < T_BONUS and self.valide and self.droit() and self.pieds_au_sol() == 2:
             dist, lacet = self.ecart()                        # 1 par pas et par cm, si retombé à sa place
             T["reception"] = min(self.record_g / 0.01, 3.0) * float(np.exp(-(dist / 0.05) ** 2 - (lacet / 0.35) ** 2))
         return float(sum(T.values())), T, debout
 
     # ------------------------------------------------------------------ step
     def step(self, action):
+        if self.en_saut:                                      # politique + geste de référence (à refaire sur le Pi)
+            action = np.asarray(action, dtype=np.float64) + REF[self.t_saut]
         o, r, term, tronque, info = super().step(action)
         if self.en_saut:
             self.t_saut += 1
