@@ -25,11 +25,11 @@ import numpy as np
 import torch
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
-from stable_baselines3.common.env_util import make_vec_env
-from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
+from stable_baselines3.common.vec_env import VecNormalize
 
 from politique_asym import PolitiqueAsym
 from politique_sym import symetriser_normalisation
+from ppo_parallele import PPOParallele, VecOuvriers
 from train_getup_v4 import dernier_complet, etat_de, vecnorm_de
 
 M = 1_000_000
@@ -117,9 +117,9 @@ def greffer(base, model, venv):
 
 
 class Journal(BaseCallback):
-    def __init__(self, threads):
+    def __init__(self):
         super().__init__()
-        self.threads, self.s = threads, {}
+        self.s = {}
 
     def _aj(self, k, v):
         if np.isfinite(v):
@@ -128,9 +128,9 @@ class Journal(BaseCallback):
             a[1] += 1
 
     def _on_step(self):
-        for i in self.locals["infos"]:
-            for k, v in i.get("termes", {}).items():
-                self._aj("rew/" + k, v)
+        for k, (v, n) in self.locals["stats"].items():           # un appel par collecte (ppo_parallele.py)
+            self.s["rew/" + k] = [v, n]
+        for i in self.locals["infos"]:                            # épisodes terminés pendant la collecte
             self._aj("curriculum/terrain", i.get("niveau_terrain", np.nan))
             self._aj("curriculum/poussee", i.get("niveau_poussee", np.nan))
             t = i.get("terrain")
@@ -140,16 +140,10 @@ class Journal(BaseCallback):
                 self._aj(f"terrain/difficulte_{t['typ']}", t["diff"])
         return True
 
-    def _on_rollout_start(self):
-        torch.set_num_threads(1)
-
     def _on_rollout_end(self):
-        torch.set_num_threads(self.threads)
         for k, (a, n) in self.s.items():
             self.logger.record(k, a / n)
         self.s = {}
-        for k, v in self.model.policy.lire_stats_sym().items():
-            self.logger.record("sym/" + k, v)
 
 
 class Pilote(BaseCallback):
@@ -189,7 +183,7 @@ class Pilote(BaseCallback):
         return t[k] if k < len(t) else (k - 2) * 5 * M
 
     def _on_step(self):
-        if time.time() >= self.fin or (self.n_calls % 500 == 0 and os.path.exists(os.path.join(self.out, "STOP"))):
+        if time.time() >= self.fin or os.path.exists(os.path.join(self.out, "STOP")):
             self.ecrire("fin demandée ou heure de fin atteinte")
             self.test()
             return False
@@ -244,6 +238,7 @@ if __name__ == "__main__":
     torch.set_num_threads(1)
     ap = argparse.ArgumentParser()
     ap.add_argument("--envs", type=int, default=16)
+    ap.add_argument("--ouvriers", type=int, default=os.cpu_count() or 4, help="processus de simulation (1 par coeur)")
     ap.add_argument("--out", default="runs/marche_v17")
     ap.add_argument("--fin", default="2026-12-29T08:00", help="heure de Paris")
     ap.add_argument("--base", default="modeles/marche_v16_106M.zip")
@@ -262,12 +257,12 @@ if __name__ == "__main__":
     with open(os.path.join(args.out, "env.txt"), "w", encoding="utf-8") as f:
         f.write("marche_env_v17\n")
     reprise, etat = (dernier_complet(args.out) if args.auto else None), None
-    venv = make_vec_env(V.MarcheEnv, n_envs=args.envs, seed=args.graine + (int(time.time()) % 10_000 if reprise else 0),
-                        vec_env_cls=SubprocVecEnv, env_kwargs=dict(dr=True, niveau=1.0, n_envs=args.envs))
+    venv = VecOuvriers("marche_rapide", "MarcheEnvRapide", dict(dr=True, niveau=1.0, n_envs=args.envs), args.envs,
+                       args.ouvriers, graine=args.graine + (int(time.time()) % 10_000 if reprise else 0))
     if reprise:
         venv = VecNormalize.load(vecnorm_de(reprise), venv)
         venv.training = True
-        model = PPO.load(reprise, env=venv, device="cpu", tensorboard_log="runs",
+        model = PPOParallele.load(reprise, env=venv, device="cpu", tensorboard_log="runs",
                          custom_objects={"learning_rate": args.lr, "lr_schedule": lambda _: args.lr})
         with open(etat_de(reprise), encoding="utf-8") as f:
             etat = json.load(f)
@@ -275,7 +270,7 @@ if __name__ == "__main__":
     else:
         venv = VecNormalize(venv, norm_obs=True, norm_reward=True, clip_obs=10.0, gamma=0.99)
         symetriser_normalisation(venv)
-        model = PPO(PolitiqueAsym, venv, n_steps=512, batch_size=128 * args.envs, n_epochs=5, learning_rate=args.lr,
+        model = PPOParallele(PolitiqueAsym, venv, n_steps=512, batch_size=128 * args.envs, n_epochs=5, learning_rate=args.lr,
                     gamma=0.99, gae_lambda=0.95, clip_range=0.2, ent_coef=0.0, max_grad_norm=1.0, target_kl=0.03,
                     seed=args.graine,
                     policy_kwargs=dict(net_arch=dict(pi=[256, 128], vf=[512, 256]), n_acteur=V.N_ACTEUR,
@@ -284,7 +279,7 @@ if __name__ == "__main__":
         greffer(args.base, model, venv)
         print("greffé depuis", args.base, flush=True)
     pilote = Pilote(args.out, fin, args.lr, etat, args.base, args.essais)
-    model.learn(total_timesteps=int(args.max_pas), callback=[Journal(os.cpu_count() or 4), pilote],
+    model.learn(total_timesteps=int(args.max_pas), callback=[Journal(), pilote],
                 tb_log_name=os.path.basename(os.path.normpath(args.out)), reset_num_timesteps=not reprise)
     model.save(f"{args.out}/final")
     venv.save(f"{args.out}/vecnormalize.pkl")
