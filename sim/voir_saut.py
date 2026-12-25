@@ -1,6 +1,6 @@
 """
 voir_saut.py — regarder le saut (fenêtre MuJoCo, sur le PC).
-  python voir_saut.py --run runs_serveur/sim/runs/saut_v1            # dernier checkpoint (Syncthing)
+  python voir_saut.py --run runs_serveur/sim/runs/saut_v2            # dernier checkpoint (Syncthing)
   python voir_saut.py --zip .../robot/best_model.zip --reel
 Touches : Espace = SAUTE   Suppr = recommencer   Inser = robot réel (randomisation) oui/non   Fin = ralenti x1/x4/x16
 """
@@ -18,7 +18,7 @@ from saut_env import SautEnv
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--run", default="runs_serveur/sim/runs/saut_v1")
+    ap.add_argument("--run", default="runs_serveur/sim/runs/saut_v2")
     ap.add_argument("--zip", default=None)
     ap.add_argument("--reel", action="store_true")
     ap.add_argument("--aide", type=float, default=0.0, help="aide pendant le saut (0,5 = étape découverte)")
@@ -58,4 +58,5 @@ if __name__ == "__main__":
             a = model.predict(np.clip((obs - mu) / sd, -vn.clip_obs, vn.clip_obs).astype(np.float32), deterministic=True)[0]
             obs, _, _, _, info = env.step(a)
             if "saut" in info:
-                print("saut : garde %.1f mm, vol %.0f ms, apogée CdM +%.0f mm, réception %.0f N" % info["saut"], flush=True)
+                print("saut : garde %.1f mm, vol %.0f ms, apogée CdM +%.0f mm, réception %.0f N, déplacé %.0f mm, lacet %.0f°, deux pieds %d"
+                      % info["saut"], flush=True)

@@ -10,8 +10,8 @@ train_saut.py — SAUT : un run sans surveillance, à partir du relevage v4 (run
 
 Passage sur TEST sans bruit d'exploration ; robot qui ne tient plus debout -> retour au dernier bon modèle ; plantage ->
 --auto ; aucun saut découvert -> code 3 (lancer_saut.sh relance avec plus d'aide).
-  python train_saut.py --envs 16 --out runs/saut_v1 --fin 2026-12-25T22:00      # heure de PARIS
-Arrêt propre avant l'heure (test final + examen) :  touch runs/saut_v1/STOP
+  python train_saut.py --envs 16 --out runs/saut_v2 --fin 2026-12-26T08:00      # heure de PARIS
+Arrêt propre avant l'heure (test final + examen) :  touch runs/saut_v2/STOP
 """
 import argparse
 import datetime
@@ -49,7 +49,7 @@ ETAPES = [("decouverte", DEPART, 0.14, 0,      4 * M,   20 * M, lambda n, d: sau
           ("couple",     _c,     0.10, 15 * M, 20 * M,  35 * M, lambda n, d: saute(n, 0.8) and saute(d, 0.5)),
           ("propre",     _p,     0.08, 5 * M,  10 * M,  20 * M, lambda n, d: saute(n, 0.9) and saute(d, 0.6)),
           ("robustesse", FINAL,  0.06, 10 * M, 0,       0,      lambda n, d: False)]
-STD_FIN, FIN_DOUCE, CHAUFFE = 0.03, 90 * 60, 300_000
+STD_FIN, FIN_DOUCE, CHAUFFE = 0.03, 90 * 60, int(os.environ.get("CHAUFFE", 300_000))
 
 
 def greffer(z, model, venv):
@@ -85,7 +85,7 @@ class JournalSaut(Journal):
     def _on_step(self):
         for i in self.locals["infos"]:
             if "saut" in i:
-                for k, x in zip(("garde_mm", "vol_ms", "apogee_mm", "reception_N"), i["saut"]):
+                for k, x in zip(("garde_mm", "vol_ms", "apogee_mm", "reception_N", "deplacement_mm", "lacet_deg", "deux_pieds"), i["saut"]):
                     self._ajouter("saut/" + k, x)
                 self._ajouter("saut/decolle", i["saut"][0] > 1000 * V.SEUIL)
         return super()._on_step()
@@ -226,8 +226,8 @@ if __name__ == "__main__":
     torch.set_num_threads(1)
     ap = argparse.ArgumentParser()
     ap.add_argument("--envs", type=int, default=16)
-    ap.add_argument("--out", default="runs/saut_v1")
-    ap.add_argument("--fin", required=True, help="heure de Paris : 2026-12-25T22:00")
+    ap.add_argument("--out", default="runs/saut_v2")
+    ap.add_argument("--fin", required=True, help="heure de Paris : 2026-12-26T08:00")
     ap.add_argument("--base", default="runs/getup_v4/robot/best_model.zip")
     ap.add_argument("--auto", action="store_true", help="reprendre au dernier checkpoint complet")
     ap.add_argument("--aide", type=float, default=0.5)

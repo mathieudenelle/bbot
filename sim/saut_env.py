@@ -1,5 +1,5 @@
 """
-saut_env.py — SAUT SUR PLACE sur commande, appris à partir du relevage v4 (qui sait déjà tenir, encaisser, se relever).
+saut_env.py — SAUT SUR PLACE À DEUX PIEDS sur commande, appris à partir du relevage v4 (qui sait déjà tenir, encaisser, se relever).
 
 Observation : les 42 entrées du relevage v4 + [commande, phase]. commande = 1 pendant T_SAUT pas après l'ordre, phase
 0 -> 1 pendant ce temps. Même chaîne d'action que la v4 (filtre 0,5 + limiteur), sauf MAX_DELTA porté à la limite du
@@ -16,6 +16,13 @@ Récompense
               (vu en recherche de geste : sinon il « saute » en se laissant tomber jambes repliées)
 Curriculum (cfg, réglé par train_saut.py) : « aide » = force vers le haut pendant le saut (fraction du poids), « force »
 (couple BAM 6,4 -> réaliste 2,9 N·m), « dr », « propre » (chocs de réception, symétrie, effort).
+
+v2 (25/12). La v1 (72 M, « 100 % réussis », garde 57 mm) trichait : lancer de la jambe gauche à 13 cm, appui sur ce seul
+pied, bond de 12 cm en avant, lacet jusqu'à 57° avec randomisation. Rien ne l'interdisait et les tests ne le voyaient pas. ->
+  - élan et vol ne sont payés que si l'impulsion se fait À DEUX PIEDS (plus de APPUI_SEUL_MAX pas avec un pied levé avant le vol :
+    saut annulé) ; chaque pas avec un seul pied levé coûte ;
+  - symétrie forte des 5 paires d'articulations pendant le saut ; écart à la position et au cap de départ pénalisé ;
+  - bonus de réception réduit si le robot n'est pas retombé à sa place ; un saut n'est « réussi » qu'avec tout cela.
 
 Tests rapides :  python saut_env.py
 """
@@ -36,6 +43,10 @@ N_TOTAL = N_ACTEUR + E3.N_PRIV + N_PRIV_PLUS
 K_ELAN, K_VOL = 1500.0, 6000.0       # par mètre
 VV_MIN = 0.85                        # torse à moins de ~32° : au-delà ce n'est plus un saut mais une chute
 SEUIL = 0.003                        # m : saut compté au-dessus de 3 mm de garde
+APPUI_SEUL_MAX = 3                   # pas de 20 ms tolérés avant le vol avec un pied au sol et l'autre LEVÉ (v1 : ~13)
+PIED_LEVE = (0.008, 0.005)           # m : « levé » (propre 0 -> 1). Pas le simple contact : il clignote avec le bruit
+                                     # d'exploration et annulait 80-90 % des essais
+DIST_MAX, LACET_MAX = 0.04, np.radians(20)   # « sur place »
 FINAL = dict(V.FINAL, aide=0.0, propre=1.0)
 DEPART = dict(V.FINAL, aide=0.5, propre=0.0, force=0.0, dr=0.2)
 DEPARTS = {"debout": 0.80, "chute": 0.08, "dos": 0.04, "ventre": 0.04, "aleatoire": 0.04}
@@ -49,8 +60,10 @@ class SautEnv(V.RelevageEnvV4):
         super().__init__(render_mode=render_mode, dr=dr, cfg=dict(FINAL, **(cfg or {})))
         self.observation_space = spaces.Box(-np.inf, np.inf, (N_TOTAL,), np.float32)
         n = self.noms.index
-        self.i_g = np.array([n(k + "_G") for k in ("hanche_tangage", "genou", "cheville")])
-        self.i_d = np.array([n(k + "_D") for k in ("hanche_tangage", "genou", "cheville")])
+        paires = ("hanche_lacet", "hanche_roulis", "hanche_tangage", "genou", "cheville")
+        self.i_g = np.array([n(k + "_G") for k in paires])
+        self.i_d = np.array([n(k + "_D") for k in paires])
+        self.miroir = np.array([-1.0, -1.0, 1.0, 1.0, 1.0])
         self.rappel_sous_pas = None
 
     # ------------------------------------------------------------------ reset, ordre de saut
@@ -60,6 +73,7 @@ class SautEnv(V.RelevageEnvV4):
         self.vol_pas = self.vol_max = 0.0
         self.f_sol = 0.0
         self.sauts, self.pret = [], 0
+        self.p0, self.cap0, self.seul, self.valide, self.fini = np.zeros(2), 0.0, 0, True, False
 
     def reset(self, seed=None, options=None):
         options = dict(options or {})
@@ -76,6 +90,18 @@ class SautEnv(V.RelevageEnvV4):
         self.z0 = float(self.d.subtree_com[self.torse][2])
         self.record_e = self.record_g = self.vol_pas = self.vol_max = 0.0
         self.f_reception = 0.0
+        self.p0, self.cap0 = self.d.subtree_com[self.torse][:2].copy(), self.cap()
+        self.seul, self.valide, self.fini = 0, True, False
+
+    def cap(self):
+        R = self.d.xmat[self.torse]
+        return float(np.arctan2(R[3], R[0]))
+
+    def ecart(self):
+        """(distance horizontale du CdM, lacet) depuis l'ordre de saut."""
+        l = self.cap() - self.cap0
+        p = self.d.subtree_com[self.torse][:2] - self.p0
+        return float(np.hypot(p[0], p[1])), float(abs((l + np.pi) % (2 * np.pi) - np.pi))
 
     def droit(self):
         return bool(self.d.xmat[self.torse][8] > 0.9 and self.d.qpos[2] > 0.85 * self.z_repos)
@@ -96,14 +122,16 @@ class SautEnv(V.RelevageEnvV4):
             self.d.xfrc_applied[self.torse, :3] = 0.0
             super().poussees()
 
-    def garde(self):
-        """Hauteur du point le plus bas des deux semelles au-dessus du sol (m)."""
-        b = 1.0
+    def gardes(self):
+        """Hauteur du point le plus bas de chaque semelle au-dessus du sol (m)."""
+        out = []
         for g in self.pied_geoms:
-            r = self.d.geom_xmat[g]
-            t = self.m.geom_size[g]
-            b = min(b, self.d.geom_xpos[g][2] - abs(r[6]) * t[0] - abs(r[7]) * t[1] - abs(r[8]) * t[2])
-        return float(b)
+            r, t = self.d.geom_xmat[g], self.m.geom_size[g]
+            out.append(float(self.d.geom_xpos[g][2] - abs(r[6]) * t[0] - abs(r[7]) * t[1] - abs(r[8]) * t[2]))
+        return out
+
+    def garde(self):
+        return min(self.gardes())
 
     def _sonde(self):
         d = self.d
@@ -153,7 +181,7 @@ class SautEnv(V.RelevageEnvV4):
     def _recompense(self, a):
         _, T, debout = super()._recompense(a)
         d, p = self.d, self.c["propre"]
-        T.update(elan=0.0, vol=0.0, reception=0.0, derive=0.0, sym=0.0, impact=0.0)
+        T.update(elan=0.0, vol=0.0, reception=0.0, derive=0.0, sym=0.0, impact=0.0, seul=0.0)
         if self.en_saut:
             vv = max(float(d.xmat[self.torse][8]), 0.0)
             mujoco.mj_subtreeVel(self.m, d)
@@ -163,20 +191,30 @@ class SautEnv(V.RelevageEnvV4):
             T["plat"] = T["pose"] = T["calme"] = T["droit"] = T["limites"] = 0.0
             for k in ("smooth", "consigne", "inversion", "couple", "courant"):
                 T[k] *= 0.1 + 0.2 * p
-            if vv > VV_MIN:
+            pieds = self.pieds_au_sol()
+            if pieds == 1 and max(self.gardes()) > melange(*PIED_LEVE, p):
+                T["seul"] = -1.0 - p
+                if self.record_g <= SEUIL:       # pas « > 0 » : un micro-rebond de 2 ms désactivait le contrôle
+                    self.seul += 1
+                    self.valide = self.valide and self.seul <= APPUI_SEUL_MAX
+            if vv > VV_MIN and self.valide and not self.fini:
                 e = min(float(d.subtree_com[self.torse][2]) + max(v[2], 0.0) ** 2 / 19.62 - self.z0, 0.10)
                 if e > self.record_e:
                     T["elan"], self.record_e = K_ELAN * (e - self.record_e), e
                 g = min(self.g_pas, 0.06)
                 if g > self.record_g:
                     T["vol"], self.record_g = K_VOL * (g - self.record_g), g
-            T["derive"] = -0.5 * min(float(np.hypot(v[0], v[1])), 1.0)
+            if pieds and self.record_g > SEUIL and self.vol_pas == 0:
+                self.fini = True                 # retombé : un seul vol payé par saut (pas de petit bond puis grand bond)
+            dist, lacet = self.ecart()
+            T["derive"] = -min((dist / 0.05) ** 2 + (lacet / 0.35) ** 2, 4.0)
             q = d.qpos[self.qadr]
-            T["sym"] = -(0.1 + 0.4 * p) * min(float(np.square(q[self.i_g] - q[self.i_d]).sum()), 3.0)
-            T["impact"] = -(0.01 + 0.03 * p) * min(max(0.0, self.f_sol - 60.0), 100.0)
+            T["sym"] = -(1.0 + p) * min(float(np.square(q[self.i_g] - self.miroir * q[self.i_d]).sum()), 2.0)
+            T["impact"] = -(0.02 + 0.06 * p) * min(max(0.0, self.f_sol - 60.0), 100.0)
             self.f_reception = max(self.f_reception, self.f_sol)
         elif self.t_apres < T_BONUS and self.droit() and self.pieds_au_sol() == 2:
-            T["reception"] = min(self.record_g / 0.01, 3.0)   # 1 par pas et par cm
+            dist, lacet = self.ecart()                        # 1 par pas et par cm, si retombé à sa place
+            T["reception"] = min(self.record_g / 0.01, 3.0) * float(np.exp(-(dist / 0.05) ** 2 - (lacet / 0.35) ** 2))
         return float(sum(T.values())), T, debout
 
     # ------------------------------------------------------------------ step
@@ -185,7 +223,9 @@ class SautEnv(V.RelevageEnvV4):
         if self.en_saut:
             self.t_saut += 1
             if self.t_saut >= T_SAUT:
-                self.sauts.append((1000 * self.record_g, 1000 * self.vol_max, 1000 * self.record_e, self.f_reception))
+                dist, lacet = self.ecart()
+                self.sauts.append((1000 * self.record_g, 1000 * self.vol_max, 1000 * self.record_e, self.f_reception,
+                                   1000 * dist, np.degrees(lacet), float(self.valide)))
                 self.t_saut, self.t_apres = -1, 0
                 info["saut"] = self.sauts[-1]
         else:
@@ -203,9 +243,10 @@ class SautEnv(V.RelevageEnvV4):
 
 # ====================================================================== mesures (tests du run et examen)
 def mesurer(agir, dr, essais, graine0, cfg=None):
-    """agir(obs) -> action. Deux sauts par essai. « réussi » = garde > 3 mm ET debout ~1 s après, sans tête/torse au sol."""
+    """agir(obs) -> action. Deux sauts par essai. « réussi » = impulsion à deux pieds, garde > 3 mm,
+    à moins de 4 cm et 20° de sa place, ET debout ~1 s après, sans tête/torse au sol."""
     env = SautEnv(dr=dr, cfg=cfg, auto=False)
-    R = {k: [] for k in ("reussi", "debout", "garde", "vol", "apogee", "impact")}
+    R = {k: [] for k in ("reussi", "debout", "garde", "vol", "apogee", "impact", "dist", "lacet", "deux_pieds")}
     for i in range(essais):
         obs, _ = env.reset(seed=graine0 + i, options={"depart": "debout"})
         env.fort_ok = False
@@ -220,9 +261,10 @@ def mesurer(agir, dr, essais, graine0, cfg=None):
                     sale |= bool(env.appui_interdit())
                 if t >= 50 + T_SAUT + 45:
                     deb.append(info["termes"]["debout"] > 0)
-            g, v, e, f = env.sauts[-1]
+            g, v, e, f, dist, lacet, val = env.sauts[-1]
             ok = np.mean(deb) > 0.8 and not sale
-            for k, x in zip(R, (ok and g > 1000 * SEUIL, ok, g, v, e, f)):
+            for k, x in zip(R, (ok and val and g > 1000 * SEUIL and dist < 1000 * DIST_MAX and lacet < np.degrees(LACET_MAX),
+                             ok, g, v, e, f, dist, lacet, val)):
                 R[k].append(float(x))
     s = {k: float(np.mean(v)) for k, v in R.items()}
     s["garde_p10"] = float(np.percentile(R["garde"], 10))
@@ -231,7 +273,8 @@ def mesurer(agir, dr, essais, graine0, cfg=None):
 
 def phrase(s):
     return (f"réussis {s['reussi']:.0%}, retombe debout {s['debout']:.0%} | garde {s['garde']:.1f} mm (p10 {s['garde_p10']:.1f}), "
-            f"vol {s['vol']:.0f} ms, apogée CdM +{s['apogee']:.0f} mm, réception {s['impact']:.0f} N")
+            f"vol {s['vol']:.0f} ms, apogée CdM +{s['apogee']:.0f} mm, réception {s['impact']:.0f} N | "
+            f"deux pieds {s['deux_pieds']:.0%}, déplacé {s['dist']:.0f} mm, lacet {s['lacet']:.0f}°")
 
 
 def note(n, d):

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# lancer_saut.sh — saut v1 : run sans surveillance à partir du relevage v4, puis examen (rapport.txt, robot/).
+# lancer_saut.sh — saut v2 : run sans surveillance à partir du relevage v4, puis examen (rapport.txt, robot/).
 #   bash serveur/lancer_saut.sh                                  # jusqu'à FIN (heure de Paris)
-#   FIN=2026-12-26T08:00 OUT=runs/saut_v1b bash serveur/lancer_saut.sh
-#   touch sim/runs/saut_v1/STOP                                  # finir avant l'heure (l'examen se fait quand même)
+#   FIN=2026-12-27T08:00 OUT=runs/saut_v2b bash serveur/lancer_saut.sh
+#   touch sim/runs/saut_v2/STOP                                  # finir avant l'heure (l'examen se fait quand même)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-RACINE=$(pwd); FIN=${FIN:-2026-12-25T22:00}; OUT=${OUT:-runs/saut_v1}; ENVS=${ENVS:-16}
+RACINE=$(pwd); FIN=${FIN:-2026-12-26T08:00}; OUT=${OUT:-runs/saut_v2}; ENVS=${ENVS:-16}
 BASE=${BASE:-runs/getup_v4/robot/best_model.zip}
 if [ "${1:-}" != "boucle" ]; then
     if tmux has-session -t saut 2>/dev/null; then echo "une session « saut » existe déjà : tmux kill-session -t saut"; exit 1; fi

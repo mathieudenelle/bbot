@@ -1,6 +1,6 @@
 """
 exam_saut.py — examen final du saut : derniers checkpoints + best_model sur les MÊMES essais, puis les 3 premiers sur de
-nouveaux essais. Écrit rapport.txt, copie le gagnant dans <run>/robot/.   python exam_saut.py --run runs/saut_v1
+nouveaux essais. Écrit rapport.txt, copie le gagnant dans <run>/robot/.   python exam_saut.py --run runs/saut_v2
 """
 import argparse
 import glob
@@ -33,7 +33,7 @@ def un(j):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--run", default="runs/saut_v1")
+    ap.add_argument("--run", default="runs/saut_v2")
     ap.add_argument("--candidats", type=int, default=8)
     ap.add_argument("--blocs", type=int, nargs=2, default=(8, 40), help="blocs de 10 essais (20 sauts) randomisés par tour")
     args = ap.parse_args()
