@@ -20,3 +20,6 @@ sponsor-pod/
 
 # Vidéos générées par sim/rendu_videos.py
 sim/videos/
+
+# Modèle à sol en relief, régénéré par sim/terrain_marche.py
+sim/proto_v5_terrain.xml*
