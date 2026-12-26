@@ -5,7 +5,7 @@ train_postures.py — suite de la marche v17 quand PPO plafonne (gradient = brui
   touch runs/postures/STOP                                                                                    # finir avant
 
 Un TOUR :
-  1. pour les 3 terrains les plus faibles, puis pour tous à la fois : CMA-ES sur une correction de posture (postures.py) ;
+  1. CMA-ES sur une correction de l'action valable sur TOUS les terrains (postures.py ; --faibles N : aussi terrain par terrain) ;
   2. chaque correction est jugée sur des terrains et robots neufs, avec / sans ; gardée si le gain dépasse 2 erreurs types ;
   3. l'acteur apprend les corrections gardées (distillation), sans savoir sur quel terrain il est ;
   4. ancien et nouveau réseau passent le même test ; le nouveau remplace l'ancien seulement s'il fait mieux.
@@ -26,7 +26,12 @@ import numpy as np
 import train_marche_v17 as T
 
 PARIS = ZoneInfo("Europe/Paris")
-TOUT = [(t, d) for t in T.TYPES for d in (0.4, 0.7)] + [("plat", 0.0)] * 3
+FAIBLES = ("pente_d", "marches_m", "marches_d")
+
+
+def melange(diff):
+    """Tous les terrains à leur difficulté utile, les plus faibles deux fois, et du plat."""
+    return [(t, diff[t]) for t in (*T.TYPES, *FAIBLES)] + [("plat", 0.0)] * 2
 
 
 def avance(s):
@@ -38,11 +43,11 @@ def main():
     ap.add_argument("--base", default="runs/marche_v17/best_model.zip")
     ap.add_argument("--out", default="runs/postures")
     ap.add_argument("--fin", default="2026-12-29T08:00", help="heure de Paris")
-    ap.add_argument("--minutes", type=float, default=7.0, help="durée de chaque recherche")
-    ap.add_argument("--faibles", type=int, default=3, help="terrains travaillés séparément à chaque tour")
+    ap.add_argument("--minutes", type=float, default=28.0, help="durée de chaque recherche")
+    ap.add_argument("--faibles", type=int, default=0, help="terrains travaillés séparément à chaque tour")
     ap.add_argument("--juges", type=int, default=80, help="traversées pour juger une correction")
     ap.add_argument("--exemples", type=int, default=80_000, help="exemples par passe de distillation (3 passes)")
-    ap.add_argument("--essais", type=int, default=12)
+    ap.add_argument("--essais", type=int, default=24)
     ap.add_argument("--tours", type=int, default=10_000)
     a = ap.parse_args()
     fin = datetime.datetime.fromisoformat(a.fin).replace(tzinfo=PARIS).timestamp()
@@ -97,18 +102,20 @@ def main():
             ecrire(f"tour {k} : " + " ".join(f"{t} {e['diff'][t]:.1f}" for t in T.TYPES))
             thetas = {}
             for i, t in enumerate([*choix, "tout"]):
-                cas, d = (TOUT, 0.0) if t == "tout" else ([(t, e["diff"][t])], e["diff"][t])
+                cas, d = (melange(e["diff"]), 0.0) if t == "tout" else ([(t, e["diff"][t])], e["diff"][t])
                 par = 1 if t == "tout" else 8
-                x, gen = P.chercher(p, z, cas, 60 * a.minutes, par=par, graine=1000 * k + i, quand=lambda *_: finir())
+                x, gen = P.chercher(p, z, cas, 60 * a.minutes, par=par, x0=np.array(e["x0"]) if t == "tout" and e.get("x0") else None, graine=1000 * k + i, quand=lambda *_: finir())
                 if finir():
                     break
-                n = max(a.juges, 6 * len(cas)) if t == "tout" else a.juges
-                gain, se, av, ap_ = P.comparer(p, z, x.reshape(3, 5), cas, g + 10_000 * i, n)
+                n = max(a.juges, 15 * len(cas)) if t == "tout" else a.juges
+                gain, se, av, ap_ = P.comparer(p, z, x.reshape(3, -1), cas, g + 10_000 * i, n)
                 pris = gain > 2 * se and ap_[0] > 0.85 * av[0]           # plus sûr, mais pas en s'arrêtant
                 ecrire(f"   {t:9s} {d:.1f} ({gen} gén.) : avance {av[0]:.2f} -> {ap_[0]:.2f}, sans chute {av[1]:.0f} -> {ap_[1]:.0f} % "
                        f"| gain {gain:+.3f} ± {se:.3f} {'gardé' if pris else 'rejeté'}")
+                if t == "tout":
+                    e["x0"] = x.tolist()                     # refusé : la recherche repart de là au tour suivant
                 if pris:
-                    thetas[t] = (x.reshape(3, 5), d)
+                    thetas[t] = (x.reshape(3, -1), d)
             if finir():
                 break
             if thetas:
@@ -125,6 +132,7 @@ def main():
                 ecrire("   " + T.phrase(s[z2]))
                 if mieux:
                     garder(z2, e)
+                    e["x0"] = None                           # correction absorbée par le réseau
                 else:
                     os.remove(z2)
                     os.remove(T.vecnorm(z2))

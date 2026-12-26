@@ -1,9 +1,12 @@
 """
 postures.py — recherche directe de gestes (ES) puis distillation dans l'acteur.
 
-Quand le gradient de PPO n'est plus que du bruit, on explore autrement : une petite CORRECTION de l'action, à 15 coefficients,
+Quand le gradient de PPO n'est plus que du bruit, on explore autrement : une petite CORRECTION de l'action, à 21 coefficients,
 la même pour les deux jambes, est jouée sur des traversées entières et améliorée par CMA-ES (sans gradient) :
-    correction(articulation) = [1, inclinaison, vitesse de tangage, cos(phase), sin(phase)] . theta      (hanche, genou, cheville)
+    correction(articulation) = [1, inclinaison, vitesse de tangage, cos(phase), sin(phase), retard genou, retard cheville] . theta
+                                                                                                   (hanche, genou, cheville)
+26/12 : une correction réglée pour UN terrain n'est apprise qu'à ~30 % (robot aveugle : il ne reconnaît pas le terrain, même
+avec 1 s de mémoire). On cherche donc des réflexes valables PARTOUT ; les retards consigne - position sentent un pied qui bute.
 """
 import json
 import sys
@@ -15,7 +18,7 @@ import numpy as np
 
 V = MR.V
 ARTIC = ("hanche_tangage", "genou", "cheville")
-N_THETA = 5 * len(ARTIC)
+N_THETA = 7 * len(ARTIC)
 
 
 class Acteur:
@@ -57,13 +60,13 @@ def env_de(dr=True):
 
 
 def correction(o, theta):
-    """theta (3, 5) ; ne dépend que de ce que voit l'acteur."""
+    """theta (3, 7) ; ne dépend que de ce que voit l'acteur."""
     out, idx = np.zeros(10), _e["idx"]
     s, c, f = o[39], o[40], min(max(o[36] / 0.6, 0.0), 1.0)  # réglée à 0,12 m/s en avant, nulle à l'arrêt et en arrière
     if f == 0.0:
         return out
     for k, sg in ((0, 1.0), (1, -1.0)):                      # jambe droite : demi-cycle de décalage
-        out[idx[k]] = f * theta @ np.array([1.0, 3 * o[0], o[4], sg * c, sg * s])
+        out[idx[k]] = f * theta @ np.array([1.0, 3 * o[0], o[4], sg * c, sg * s, 5 * o[42 + idx[k][1]], 5 * o[42 + idx[k][2]]])
     return out
 
 
@@ -87,14 +90,14 @@ def jouer(z, theta, typ, diff, graine, vx=0.12, n=400, garder=None):
 
 
 def points(r):
-    """Avancer d'abord, sans tomber ; rester planté devant l'obstacle pour ne pas tomber ne rapporte rien."""
+    """Ne pas tomber et avancer, à la vitesse demandée ; rester planté devant l'obstacle ne rapporte rien."""
     part, tombe, _ = r
-    return 1.5 * min(part, 1.0) - 0.5 * max(0.0, part - 1.2) - (0.5 if tombe else max(0.0, 0.5 - part))
+    return min(part, 1.0) - max(0.0, part - 1.1) - (0.8 if tombe else max(0.0, 0.5 - part))
 
 
 def _note(j):
     z, x, cas = j
-    return float(np.mean([points(jouer(z, None if x is None else x.reshape(3, 5), *c)) for c in cas]))
+    return float(np.mean([points(jouer(z, None if x is None else x.reshape(3, -1), *c)) for c in cas]))
 
 
 def comparer(p, z, theta, cas_types, g0, n):
@@ -112,7 +115,7 @@ def bilan(p, z, theta, typ, diff, g0, n):
     return float(np.mean([x[0] for x in r])), 100 * (1 - float(np.mean([x[1] for x in r])))
 
 
-def chercher(p, z, cas_types, duree_s, x0=None, sigma=0.12, pop=16, par=8, graine=1, quand=None):
+def chercher(p, z, cas_types, duree_s, x0=None, sigma=0.04, pop=16, par=8, graine=1, quand=None):
     """CMA-ES ; terrains et robots NOUVEAUX à chaque génération (les mêmes pour tous les candidats)."""
     n = N_THETA
     mu = pop // 2
@@ -180,7 +183,7 @@ def _episodes(j):
 
 
 def distiller(p, z, thetas, niveaux, sortie, tours=3, n=40_000, blocs=16, force=0.5, epoques=6, graine=0, lr=3e-4):
-    """DAgger : l'élève joue, le maître (ancien réseau + corrections) étiquette. thetas : {terrain: (theta 3x5, difficulté)}."""
+    """DAgger : l'élève joue, le maître (ancien réseau + corrections) étiquette. thetas : {terrain: (theta 3x7, difficulté)}."""
     import copy
     import os
     import shutil
