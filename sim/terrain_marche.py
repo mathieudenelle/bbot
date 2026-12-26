@@ -7,7 +7,7 @@ Types (difficulté 0 -> 1, à l'échelle du robot : jambe ~13 cm, pied 62 x 52 m
   pente      montées / descentes / dévers jusqu'à 15° (pyramide orientée au hasard : tous les angles d'attaque)
   marches    escaliers qui montent puis redescendent (ou l'inverse), contremarches jusqu'à 2,5 cm, giron 9-16 cm
   blocs      pavés posés au hasard, jusqu'à 2,5 cm
-  vagues     ondulations de 30-60 cm, jusqu'à 4 cm
+  vagues     ondulations de 45-80 cm, jusqu'à 4 cm (pente max ~15° ; 30-60 cm avant : 23°)
   mixte      pente douce + rugueux + blocs (le « vrai » terrain)
 Centre plat (rayon ~10 cm) à la hauteur 0 : le robot y démarre. Le sol garde le nom « sol ».
 """
@@ -91,7 +91,7 @@ def generer(typ, x, r):
     elif typ == "blocs":
         h = _blocs(r, 0.025 * x, 300)
     elif typ == "vagues":
-        a, lam = r.uniform(0, np.pi), r.uniform(0.3, 0.6)
+        a, lam = r.uniform(0, np.pi), r.uniform(0.45, 0.8)
         h = 0.04 * x * (0.5 - 0.5 * np.cos(2 * np.pi * (np.cos(a) * _X + np.sin(a) * _Y) / lam))
         if r.random() < 0.5:
             h = 0.5 * (h + 0.04 * x * (0.5 - 0.5 * np.cos(2 * np.pi * (-np.sin(a) * _X + np.cos(a) * _Y) / lam)))

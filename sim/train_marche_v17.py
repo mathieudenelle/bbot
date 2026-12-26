@@ -243,7 +243,12 @@ if __name__ == "__main__":
     ap.add_argument("--fin", default="2026-12-29T08:00", help="heure de Paris")
     ap.add_argument("--base", default="modeles/marche_v16_106M.zip")
     ap.add_argument("--auto", action="store_true", help="reprendre au dernier checkpoint complet")
-    ap.add_argument("--lr", type=float, default=2e-4)
+    ap.add_argument("--lr", type=float, default=1.5e-4)
+    # 26/12 : avec 512 pas x 16, deux collectes ne s'accordaient qu'à 1 % sur la direction du gradient (bruit) -> plateau
+    ap.add_argument("--n_steps", type=int, default=2048, help="pas par environnement et par collecte")
+    ap.add_argument("--batch", type=int, default=4096)
+    ap.add_argument("--kl", type=float, default=0.01)
+    ap.add_argument("--bruit_tenu", type=float, default=0.5, help="part du bruit d'exploration tenue ~0,5 s")
     ap.add_argument("--graine", type=int, default=0)
     ap.add_argument("--essais", type=int, default=6, help="essais par terrain et difficulté à chaque test")
     ap.add_argument("--max_pas", type=float, default=5_000 * M)
@@ -258,26 +263,28 @@ if __name__ == "__main__":
         f.write("marche_env_v17\n")
     reprise, etat = (dernier_complet(args.out) if args.auto else None), None
     venv = VecOuvriers("marche_rapide", "MarcheEnvRapide", dict(dr=True, niveau=1.0, n_envs=args.envs), args.envs,
-                       args.ouvriers, graine=args.graine + (int(time.time()) % 10_000 if reprise else 0))
+                       args.ouvriers, n_max=args.n_steps, graine=args.graine + (int(time.time()) % 10_000 if reprise else 0))
     if reprise:
         venv = VecNormalize.load(vecnorm_de(reprise), venv)
         venv.training = True
         model = PPOParallele.load(reprise, env=venv, device="cpu", tensorboard_log="runs",
-                         custom_objects={"learning_rate": args.lr, "lr_schedule": lambda _: args.lr})
+                         custom_objects={"learning_rate": args.lr, "lr_schedule": lambda _: args.lr, "n_steps": args.n_steps,
+                                                    "batch_size": args.batch, "target_kl": args.kl})
         with open(etat_de(reprise), encoding="utf-8") as f:
             etat = json.load(f)
         print("reprise :", reprise, flush=True)
     else:
         venv = VecNormalize(venv, norm_obs=True, norm_reward=True, clip_obs=10.0, gamma=0.99)
         symetriser_normalisation(venv)
-        model = PPOParallele(PolitiqueAsym, venv, n_steps=512, batch_size=128 * args.envs, n_epochs=5, learning_rate=args.lr,
-                    gamma=0.99, gae_lambda=0.95, clip_range=0.2, ent_coef=0.0, max_grad_norm=1.0, target_kl=0.03,
+        model = PPOParallele(PolitiqueAsym, venv, n_steps=args.n_steps, batch_size=args.batch, n_epochs=5, learning_rate=args.lr,
+                    gamma=0.99, gae_lambda=0.95, clip_range=0.2, ent_coef=0.0, max_grad_norm=1.0, target_kl=args.kl,
                     seed=args.graine,
                     policy_kwargs=dict(net_arch=dict(pi=[256, 128], vf=[512, 256]), n_acteur=V.N_ACTEUR,
                                        activation_fn=torch.nn.ELU, log_std_init=-2.3, lambda_sym=1.0, lambda_sym_v=0.5),
                     tensorboard_log="runs", verbose=1, device="cpu")
         greffer(args.base, model, venv)
         print("greffé depuis", args.base, flush=True)
+    model.bruit_tenu = args.bruit_tenu
     pilote = Pilote(args.out, fin, args.lr, etat, args.base, args.essais)
     model.learn(total_timesteps=int(args.max_pas), callback=[Journal(), pilote],
                 tb_log_name=os.path.basename(os.path.normpath(args.out)), reset_num_timesteps=not reprise)

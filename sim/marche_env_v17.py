@@ -44,6 +44,8 @@ FORCE = 2.9 / S.tau_max()
 P_TYPES = {"plat": 0.12, "rugueux": 0.14, "pente": 0.14, "marches": 0.20, "blocs": 0.14, "vagues": 0.12, "mixte": 0.14}
 BORD = TM.DEMI - 0.25
 INV_RES = 1.0 / TM.RES
+K_AVANCE = 0.6                                               # progression : pente constante même à l'arrêt, là où
+                                                             # « suivi » (exponentielle) ne guide presque plus
 K_BUTE = 0.03                                                # par N de choc horizontal du pied, au-delà de 3 N
 
 # ---------------------------------------------------------------- observation
@@ -257,6 +259,7 @@ class MarcheEnv(V16.MarcheEnv):
         n = float(np.hypot(*self.cmd[:2]))
         if n > V13.SEUIL_CMD:
             v, _ = self.vitesse_locale()
+            T["avance"] = K_AVANCE * min(max(float(self.v_moy[:2] @ self.cmd[:2]) / n ** 2, -1.0), 1.0)
             self.demande += n * V13.CTRL_DT
             self.fait += float(v @ self.cmd[:2]) / n * V13.CTRL_DT
         return float(sum(T.values())), T

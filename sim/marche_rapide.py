@@ -212,6 +212,7 @@ class MarcheEnvRapide(V.MarcheEnv):
         }
         n = math.hypot(cx, cy)
         if n > V13.SEUIL_CMD:
+            T["avance"] = V.K_AVANCE * min(max((mx * cx + my * cy) / n ** 2, -1.0), 1.0)
             self.demande += n * V13.CTRL_DT
             self.fait += (v0 * cx + v1 * cy) / n * V13.CTRL_DT
         return float(sum(T.values())), T

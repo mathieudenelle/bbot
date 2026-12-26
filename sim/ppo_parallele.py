@@ -20,6 +20,10 @@ import numpy as np
 THREADS = {k: "1" for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")}
 
 
+RHO = np.float32(np.exp(-1 / 25))
+CRHO = np.float32(np.sqrt(1 - RHO ** 2))
+
+
 def _elu(x):
     return np.where(x > 0, x, np.expm1(np.minimum(x, 0)))
 
@@ -34,18 +38,22 @@ def _ouvrier(tuyau, module, classe, kwargs, rangs, graine, bufs, n_max, E, n_obs
         obs = np.stack([e.reset(seed=graine + r)[0] for e, r in zip(envs, rangs)])
         debut = np.ones(len(envs), np.float32)
         rng = np.random.default_rng([graine, a, 77])
+        lent = rng.standard_normal((len(envs), n_act), np.float32)
         ret, lon = np.zeros(len(envs)), np.zeros(len(envs), int)
         tuyau.send(("pret", envs[0].observation_space, envs[0].action_space))
         while True:
             ordre, arg = tuyau.recv()
             if ordre == "jouer":
-                n, W, std, mu, isd, clip = arg
+                n, W, std, mu, isd, clip, tenu = arg
                 stats, fins, episodes = {}, [], []
                 for t in range(n):
+                    # bruit = part « tenue » (mémoire ~0,5 s : essaie des POSTURES) + part blanche ; variance totale 1
+                    lent = RHO * lent + CRHO * rng.standard_normal(lent.shape, np.float32)
+                    bruit = np.sqrt(tenu) * lent + np.sqrt(1.0 - tenu) * rng.standard_normal(lent.shape, np.float32)
                     x = np.clip((obs[:, :len(mu)] - mu) * isd, -clip, clip)
                     for w, bi in W[:-1]:
                         x = _elu(x @ w + bi)
-                    act = (x @ W[-1][0] + W[-1][1] + std * rng.standard_normal((len(envs), n_act), np.float32)).astype(np.float32)
+                    act = (x @ W[-1][0] + W[-1][1] + std * bruit).astype(np.float32)
                     vue["obs"][t], vue["act"][t], vue["debut"][t, :, 0] = obs, act, debut
                     for i, e in enumerate(envs):
                         o, r, fini, tronque, info = e.step(np.clip(act[i], -1.0, 1.0))
@@ -191,6 +199,7 @@ class VecOuvriers(VecEnv):
 class PPOParallele(PPO):
     """À utiliser avec PolitiqueAsym et VecNormalize(VecOuvriers(...))."""
     threads_maj = max(1, os.cpu_count() or 1)
+    bruit_tenu = 0.0                                          # part de variance du bruit d'exploration tenue dans le temps
 
     def _dims(self):
         n = self.policy.n_acteur
@@ -206,7 +215,7 @@ class PPOParallele(PPO):
         mu = vn.obs_rms.mean.astype(np.float32)
         isd = (1.0 / np.sqrt(vn.obs_rms.var + vn.epsilon)).astype(np.float32)
         std = np.exp(self.policy.log_std.detach().numpy())
-        obs, debut, stats, fins, episodes = ve.jouer(n, W, std, mu[:na], isd[:na], np.float32(vn.clip_obs))
+        obs, debut, stats, fins, episodes = ve.jouer(n, W, std, mu[:na], isd[:na], np.float32(vn.clip_obs), np.float32(self.bruit_tenu))
         th.set_num_threads(self.threads_maj)
         brut = ve.buf
         normer = lambda o: np.clip((o - mu) * isd, -vn.clip_obs, vn.clip_obs).astype(np.float32)
