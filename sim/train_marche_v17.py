@@ -69,14 +69,16 @@ def _un(j):
     return z, quoi, V.mesurer(_ag[z], quoi[0], quoi[1], True, essais, g0)
 
 
-def tester(zips, essais=6, blocs=1, g0=50_000, procs=None):
+def tester(zips, essais=6, blocs=1, g0=50_000, procs=None, pool=None):
     """{modèle: dict(plat, plat_dr, chutes, (type, diff): (sans chute, part, distance), note)}"""
     jobs = [(z, q, essais, g0 + 1000 * b) for z in zips for b in range(blocs)
             for q in [("plat7", False), ("plat7", True)] + [(t, d) for t in TYPES for d in (0.5, 1.0)]]
     acc = {z: {} for z in zips}
-    with Pool(procs or os.cpu_count()) as p:
-        for z, q, r in p.imap(_un, jobs):
-            acc[z].setdefault(q, []).append(r)
+    p = pool or Pool(procs or os.cpu_count())
+    for z, q, r in p.imap(_un, jobs):
+        acc[z].setdefault(q, []).append(r)
+    if pool is None:
+        p.terminate()
     out = {}
     for z, a in acc.items():
         s = {q: tuple(np.mean(r, axis=0)) for q, r in a.items()}
