@@ -17,18 +17,19 @@ import re
 import numpy as np
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-XML_SOURCE, XML_TERRAIN = os.path.join(ICI, "proto_v5.xml"), "proto_v5_terrain.xml"
+XML_SOURCE, XML_TERRAIN = os.path.join(ICI, "proto_v6.xml"), "proto_v6_terrain.xml"
 DEMI, RES = 3.0, float(os.environ.get("TERRAIN_RES", 0.02))
 N = int(round(2 * DEMI / RES)) + 1
 ZMAX, BASE = 0.60, 0.05
-TYPES = ("plat", "rugueux", "pente", "marches", "blocs", "vagues", "mixte")
+# montées (_m) et descentes (_d) séparées : à 105 M la montée progressait, la descente non, et elles partageaient un niveau
+TYPES = ("plat", "rugueux", "pente_m", "pente_d", "marches_m", "marches_d", "blocs", "vagues", "mixte")
 _ax = np.linspace(-DEMI, DEMI, N, dtype=np.float32)
 _X, _Y = np.meshgrid(_ax, _ax)
 _R = np.hypot(_X, _Y)
 
 
 def ecrire_xml():
-    """proto_v5.xml avec un sol en relief -> proto_v5_terrain.xml (à côté : chemins des maillages)."""
+    """proto_v6.xml (corps, cou et tête de la CAO, 1,50 kg) avec un sol en relief -> proto_v6_terrain.xml (à côté : chemins des maillages)."""
     with open(XML_SOURCE, encoding="utf-8") as f:
         s = f.read()
     s = s.replace("</asset>", f'  <hfield name="terrain" nrow="{N}" ncol="{N}" size="{DEMI} {DEMI} {ZMAX} {BASE}" />\n'
@@ -78,6 +79,8 @@ def generer(typ, x, r):
     if typ == "plat" or x <= 0:
         return np.zeros((N, N), np.float32)
     signe = r.choice([-1.0, 1.0])
+    if typ[-2:] in ("_m", "_d"):
+        signe, typ = (1.0 if typ[-1] == "m" else -1.0), typ[:-2]
     if typ == "rugueux":
         h = 0.025 * x * _bruit(r, r.uniform(0.04, 0.10))
     elif typ == "pente":

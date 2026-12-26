@@ -140,7 +140,7 @@ class MarcheEnvRapide(V.MarcheEnv):
         if self._zrob != self._nb_reset:
             self._zrob = self._nb_reset
             self._rob = (np.mean(m.actuator_gainprm[:, 0]) / self._kp_nom - 1, np.mean(self.tau_max) / 2.9 - 1,
-                         m.geom_friction[self.sol, 0] - 1, m.body_subtreemass[self.torse] - 1.1)
+                         m.geom_friction[self.sol, 0] - 1, m.body_subtreemass[self.torse] - self.masse_ref)
         p[45:49] = self._rob
         p[49], p[50] = self.k_delai / 10.0, self.diff
         px, py = self.poussee[:2] if self.poussee_pas > 0 else (0.0, 0.0)

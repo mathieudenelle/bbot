@@ -20,7 +20,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default="runs_serveur/sim/runs/marche_v17")
     ap.add_argument("--zip", default=None)
-    ap.add_argument("--terrain", default="marches", choices=V.TM.TYPES)
+    ap.add_argument("--terrain", default="marches_m", choices=V.TM.TYPES)
     ap.add_argument("--diff", type=float, default=0.5)
     ap.add_argument("--reel", action="store_true")
     args = ap.parse_args()

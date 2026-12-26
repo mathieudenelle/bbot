@@ -5,7 +5,7 @@ train_marche_v17.py — MARCHE TOUT TERRAIN, long run sans surveillance à parti
   touch runs/marche_v17/STOP                                                              # finir avant l'heure
 
 Difficulté : montée automatique par type de terrain et par robot (marche_env_v17.maj_curriculum). Tests sans bruit
-d'exploration à 0 (= v16), 1, 2,5, 5 M puis tous les 5 M : sol plat (7 commandes) + 6 types de terrain à mi-difficulté et à
+d'exploration à 0 (= v16), 1, 2,5, 5 M puis tous les 5 M : sol plat (7 commandes) + 8 types de terrain à mi-difficulté et à
 difficulté max, robots randomisés. Meilleur modèle selon ces tests, jamais selon la récompense.
 Sécurités : reprise au dernier checkpoint (--auto) ; si le sol plat se dégrade 3 tests de suite, retour au meilleur modèle.
 Les 3 dernières heures : lr et exploration baissent.
@@ -15,6 +15,7 @@ import datetime
 import json
 import os
 import pickle
+import shutil
 import sys
 import time
 from multiprocessing import Pool
@@ -155,6 +156,16 @@ class Pilote(BaseCallback):
         self.gele = None
 
     def _on_training_start(self):
+        if self.e["niveaux"] and "pente_m" not in self.e["niveaux"][0][0]:      # run d'avant le 26/12 8 h : montée/descente
+            for n in self.e["niveaux"]:                                         # partageaient un niveau, notes non comparables
+                for t in ("pente", "marches"):
+                    n[0][t + "_m"], n[0][t + "_d"] = n[0].pop(t), 0.25
+            self.e.update(meilleur=-1.0, mauvais=0)
+            self.training_env.obs_rms.count = 5e6                               # corps v6 : la normalisation doit suivre
+            for a, b in (("best_model.zip", "best_model_v5.zip"), ("best_vecnormalize.pkl", "best_vecnormalize_v5.pkl")):
+                if os.path.exists(os.path.join(self.out, a)):
+                    shutil.copy(os.path.join(self.out, a), os.path.join(self.out, b))
+            self.ecrire("=== corps proto_v6 (1,50 kg), montées et descentes séparées, pas adaptatif : notes NON comparables aux précédentes ===")
         if self.e["niveaux"]:
             for k in range(self.training_env.num_envs):
                 self.training_env.env_method("regler_niveaux", self.e["niveaux"][k % len(self.e["niveaux"])], indices=[k])
@@ -208,6 +219,7 @@ class Pilote(BaseCallback):
         moy = " ".join(f"{t} {np.mean([n[0][t] for n in niv]):.2f}" for t in TYPES)
         self.ecrire(phrase(s))
         self.ecrire(f"   niveaux d'entraînement : {moy} | poussées {np.mean([n[2] for n in niv]):.2f} [{time.time() - t0:.0f} s]")
+        e["lr_mult"] = float(self.model.lr_mult)
         self.logger.record("test/note", s["note"])
         self.logger.record("test/plat_randomise", s[("plat7", True)][0])
         for t in TYPES:
@@ -285,6 +297,7 @@ if __name__ == "__main__":
         greffer(args.base, model, venv)
         print("greffé depuis", args.base, flush=True)
     model.bruit_tenu = args.bruit_tenu
+    model.lr_mult = (etat or {}).get("lr_mult", 0.2)
     pilote = Pilote(args.out, fin, args.lr, etat, args.base, args.essais)
     model.learn(total_timesteps=int(args.max_pas), callback=[Journal(), pilote],
                 tb_log_name=os.path.basename(os.path.normpath(args.out)), reset_num_timesteps=not reprise)

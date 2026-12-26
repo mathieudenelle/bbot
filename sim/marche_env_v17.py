@@ -41,7 +41,8 @@ from politique_sym import PERM_A, SIGNE_A                    # noqa: E402
 V14.CLEARANCE = 0.022                                        # m (v16 : 15 mm)
 V14.K_PLAT = 0.4 * V13.K_PLAT                                # la semelle épouse le relief
 FORCE = 2.9 / S.tau_max()
-P_TYPES = {"plat": 0.12, "rugueux": 0.14, "pente": 0.14, "marches": 0.20, "blocs": 0.14, "vagues": 0.12, "mixte": 0.14}
+P_TYPES = {"plat": 0.10, "rugueux": 0.10, "pente_m": 0.10, "pente_d": 0.14, "marches_m": 0.12, "marches_d": 0.14, "blocs": 0.11,
+           "vagues": 0.08, "mixte": 0.11}
 BORD = TM.DEMI - 0.25
 INV_RES = 1.0 / TM.RES
 K_AVANCE = 0.6                                               # progression : pente constante même à l'arrêt, là où
@@ -89,6 +90,8 @@ PS.TABLES_O[N_TOTAL] = _tables()
 
 
 class MarcheEnv(V16.MarcheEnv):
+    masse_ref = 1.1
+
     def __init__(self, *args, **kwargs):
         self.niveaux = {t: 0.1 for t in TM.TYPES}
         self.typ, self.diff, self.compte = "plat", 0.0, False
@@ -98,6 +101,7 @@ class MarcheEnv(V16.MarcheEnv):
         m = self.m
         self.i_hf = int(m.hfield_adr[0])
         self.ipos_nom = m.body_ipos.copy()
+        self.masse_ref = float(m.body_subtreemass[self.torse]) - 0.046     # 1,1 avec proto_v5 : même entrée du critique
         self.solref_nom = m.geom_solref.copy()
         self.observation_space = spaces.Box(-np.inf, np.inf, (N_TOTAL,), np.float32)
         self._gx, self._gy = [a.ravel() for a in np.meshgrid(SX, SY, indexing="ij")]
@@ -244,7 +248,7 @@ class MarcheEnv(V16.MarcheEnv):
             [5 * (c * v[0] + s * v[1]), 5 * (-s * v[0] + c * v[1]), 5 * v[2], 10 * (self.z_rel() - self.z_repos)],
             20 * self.hauteur_pieds(), ct, 0.05 * f, 20 * (rel - zs),
             [np.mean(m.actuator_gainprm[:, 0]) / np.mean(n["kp"]) - 1, np.mean(self.tau_max) / 2.9 - 1,
-             m.geom_friction[self.sol, 0] - 1, m.body_subtreemass[self.torse] - 1.1, self.k_delai / 10.0],
+             m.geom_friction[self.sol, 0] - 1, m.body_subtreemass[self.torse] - self.masse_ref, self.k_delai / 10.0],
             [self.diff], [0.2 * (c * px + s * py), 0.2 * (-s * px + c * py), 0.0]])
         return np.concatenate([b, err, *[self.hist[k] for k in PAS_HIST], priv]).astype(np.float32)
 

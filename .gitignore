@@ -22,4 +22,4 @@ sponsor-pod/
 sim/videos/
 
 # Modèle à sol en relief, régénéré par sim/terrain_marche.py
-sim/proto_v5_terrain.xml*
+sim/proto_v*_terrain.xml*

@@ -199,6 +199,7 @@ class VecOuvriers(VecEnv):
 class PPOParallele(PPO):
     """À utiliser avec PolitiqueAsym et VecNormalize(VecOuvriers(...))."""
     threads_maj = max(1, os.cpu_count() or 1)
+    lr_mult = 1.0
     bruit_tenu = 0.0                                          # part de variance du bruit d'exploration tenue dans le temps
 
     def _dims(self):
@@ -266,7 +267,8 @@ class PPOParallele(PPO):
     def train(self):
         t0, pol, opt, B = time.time(), self.policy, self.policy.optimizer, self.rollout_buffer
         th.set_num_threads(self.threads_maj)
-        lr = self.lr_schedule(self._current_progress_remaining)
+        # pas adapté à la KL (Schulman ; Rudin 2021) : assez petit pour exploiter TOUTES les époques de la collecte
+        lr = self.lr_schedule(self._current_progress_remaining) * self.lr_mult
         for gr in opt.param_groups:
             gr["lr"] = lr
         clip = self.clip_range(self._current_progress_remaining)
@@ -316,6 +318,12 @@ class PPOParallele(PPO):
             faits += 1
             if stop:
                 break
+        if self.target_kl is not None:
+            if stop:
+                self.lr_mult = max(self.lr_mult / 1.3, 0.02)
+            elif np.mean(S["kl"][-8:]) < 0.8 * self.target_kl:
+                self.lr_mult = min(self.lr_mult * 1.1, 2.0)
+        self.logger.record("train/lots", len(S["pg"]))
         self._n_updates += faits
         v, r = B.values.ravel(), B.returns.ravel()
         noms = dict(kl="train/approx_kl", clip="train/clip_fraction", pg="train/policy_gradient_loss", vf="train/value_loss",
