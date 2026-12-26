@@ -112,8 +112,8 @@ def construire():
     cartes = dict(pi=composes(Q.pi_zero()), carte_servos=composes(Q.adaptateur()), imu=composes(Q.imu()),
                   regulateur=composes([reg]), condensateur=composes([cond]))
     T += [inertie(s, MASSE[n]) for n, s in cartes.items()]
-    T.append(inertie(corps.boite(-38, 25, -30, 30, 40, 56).val(), MASSE["cables"]))
-    T.append(inertie(corps.boite(-35, 32, -40, 40, 45, 88).val(), MASSE["visserie"]))
+    T.append(inertie(corps.boite(-38, 25, -30, 30, 28, 48).val(), MASSE["cables"]))
+    T.append(inertie(corps.boite(-35, 32, -44, 44, 33, 76).val(), MASSE["visserie"]))
     torse = somme(T)
     # ------------------------------------------------ cou et tête
     pc = step("tete", "cou")
