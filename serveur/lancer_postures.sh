@@ -29,6 +29,8 @@ VENV=$RACINE/sim/.venv; [ -d "$VENV" ] || VENV=$RACINE/.venv
 source "$VENV/bin/activate"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1      # un cœur par processus de simulation
 cd sim
+python tb_postures.py --run "$OUT" > /dev/null 2>&1 &                # courbes TensorBoard
+trap "kill $! 2>/dev/null || true" EXIT
 for essai in $(seq 1 30); do
     set +e
     python train_postures.py --base "$BASE" --out "$OUT" --fin "$FIN" 2>&1 | tee -a "$OUT/train.log"
