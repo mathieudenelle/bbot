@@ -6,7 +6,8 @@ train_postures.py — suite de la marche v17 quand PPO plafonne (gradient = brui
 
 Un TOUR :
   1. CMA-ES sur une correction de l'action valable sur TOUS les terrains (postures.py ; --faibles N : aussi terrain par terrain) ;
-  2. chaque correction est jugée sur des terrains et robots neufs, avec / sans ; gardée si le gain dépasse 2 erreurs types ;
+  2. chaque correction est jugée sur des terrains et robots neufs, avec / sans ; gardée si le gain dépasse 2 erreurs types
+     (un gain de 1 à 4 erreurs types est d'abord rejugé sur 4 fois plus de terrains) ;
   3. l'acteur apprend les corrections gardées (distillation), sans savoir sur quel terrain il est ;
   4. ancien et nouveau réseau passent le même test ; le nouveau remplace l'ancien seulement s'il fait mieux.
 """
@@ -109,11 +110,14 @@ def main():
                     break
                 n = max(a.juges, 15 * len(cas)) if t == "tout" else a.juges
                 gain, se, av, ap_ = P.comparer(p, z, x.reshape(3, -1), cas, g + 10_000 * i, n)
+                if se < gain < 4 * se:                       # prometteur mais incertain : rejugé seul sur 4 fois plus de terrains neufs
+                    ecrire(f"   (1er avis {gain:+.3f} ± {se:.3f}, on rejuge)")
+                    gain, se, av, ap_ = P.comparer(p, z, x.reshape(3, -1), cas, g + 10_000 * i + 5_000, 4 * n)
                 pris = gain > 2 * se and ap_[0] > 0.85 * av[0]           # plus sûr, mais pas en s'arrêtant
                 ecrire(f"   {t:9s} {d:.1f} ({gen} gén.) : avance {av[0]:.2f} -> {ap_[0]:.2f}, sans chute {av[1]:.0f} -> {ap_[1]:.0f} % "
                        f"| gain {gain:+.3f} ± {se:.3f} {'gardé' if pris else 'rejeté'}")
                 if t == "tout":
-                    e["x0"] = x.tolist()                     # refusé : la recherche repart de là au tour suivant
+                    e["x0"] = x.tolist() if gain > 0 else None       # sans gain : on repart de zéro au lieu de dériver
                 if pris:
                     thetas[t] = (x.reshape(3, -1), d)
             if finir():
