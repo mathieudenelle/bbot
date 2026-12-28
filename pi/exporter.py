@@ -1,7 +1,7 @@
 """
 exporter.py — (sur le PC, depuis sim/) convertit une politique de relevage SB3 en un fichier .npz lisible sur le Pi.
 
-  python ../pi/exporter.py --zip runs_serveur/sim/runs/getup_v4/robot/best_model.zip --sortie ../pi/relevage.npz
+  python ../pi/exporter.py --zip runs_serveur/sim/runs/getup_v5/robot/best_model.zip --sortie ../pi/relevage.npz
 
 Le .npz contient les poids, la normalisation, les plages des joints, ET un relevage de référence simulé pas à pas :
 politique.py le rejoue sur le Pi et compare chaque consigne à celle de la sim.
@@ -14,6 +14,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.getcwd())
+os.environ.setdefault("GETUP_XML", "proto_v6.xml")       # corps de la CAO (relevage v5) ; plages des joints lues dedans
 import getup_env_v3 as E3
 import getup_env_v4 as V
 from eval_getup_v3 import vecnorm
