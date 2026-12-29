@@ -1,5 +1,5 @@
 """
-corps.py — corps court du Bbot : bassin porteur, platine qui forme le logement de batterie sous le cou, 2 demi-coques, 4 plots TPU,
+corps.py — corps court du Bbot : bassin porteur, platine qui forme le logement de batterie sous le cou, 2 demi-coques,
 trappe arrière à clips. La batterie est à plat au-dessus des servos ; seule une petite cale change d'une batterie à l'autre. CAO CadQuery.
 
 Repère = celui de « assemblage Bbot.step » : X avant, Y gauche, Z haut, origine entre les axes de lacet, au niveau
@@ -91,6 +91,23 @@ def extrude(poly, z0, z1, n=48):
     return cq.Workplane(obj=cq.Solid.extrudeLinear(anneau(poly, z0, n), [], V(0, 0, z1 - z0)))
 
 
+def lamage(x, y, z, d, D, prof, sens=1):
+    """Trou d, lamage D dont le fond (hauteur z) s'imprime en l'air : 2 couches en pont, puis le carré, puis le trou. sens = +1 : le lamage s'ouvre vers le haut."""
+    u = lambda a, b: sorted((z + a * sens, z + b * sens)); r = D / 2 - 0.01
+    w = cyl(x, y, *u(0, prof), D).union(cyl(x, y, *u(-prof, 0.1), d))
+    return w.union(boite(x - r, x + r, y - d / 2, y + d / 2, *u(-0.2, 0.1)).intersect(cyl(x, y, *u(-0.3, 0.2), D))).union(boite(x - d / 2, x + d / 2, y - d / 2, y + d / 2, *u(-0.4, 0.1)))
+
+
+def coin_yz(x0, x1, pts):
+    """Prisme le long de X, contour (y, z)."""
+    return cq.Workplane("YZ", origin=(x0, 0, 0)).polyline(pts).close().extrude(x1 - x0)
+
+
+def coin_xz(y0, y1, pts):
+    """Prisme le long de Y, contour (x, z)."""
+    return cq.Workplane("XZ", origin=(0, y1, 0)).polyline(pts).close().extrude(y1 - y0)
+
+
 def prisme(pts, z0, z1):
     return cq.Workplane("XY", origin=(0, 0, z0)).polyline(pts).close().extrude(z1 - z0)
 
@@ -107,7 +124,6 @@ def miroir(w):
 X_NEZ, X_DOS, Y_FLANC = 43.0, -45.0, 56.0
 Z_TOIT, Z_CH = 84.0, 68.5      # toit ; début du chanfrein du haut
 Z_TAILLE = 40.0            # sous cette hauteur, l'avant et l'arrière rentrent vers les hanches
-CREUX_PLOT = 2.2           # les plots TPU sont noyés de 2,2 mm dans la coque
 # moitié gauche, de l'avant vers l'arrière : (pan avant, flanc avant, flanc arrière, pan arrière)
 P_TAILLE = np.array([(X_NEZ, 35.0), (20.0, Y_FLANC), (-29.0, Y_FLANC), (X_DOS, 38.0)])       # section la plus large, au plan de joint
 P_BAS = np.array([(28.0, 24.0), (13.0, 40.3), (-38.4, 40.3), (-42.5, 10.0)])                  # tout en bas, au ras des servos
@@ -116,6 +132,9 @@ R_TAILLE, R_BAS, R_TOIT = 14.0, 11.0, 11.0      # filets verticaux (taille, bas,
 F_BAS, F_TOIT, F_CH = 3.5, 8.0, 14.0            # filets horizontaux (bord du bas, bord du toit, haut des flancs)
 _CH = Polygon([(-200, -100), (0, -100), (0, Z_CH), (-(Z_TOIT - Z_CH), Z_TOIT), (-200, Z_TOIT)])
 _CH = _CH.buffer(-F_CH, quad_segs=128).buffer(F_CH, quad_segs=128).union(_CH.buffer(-F_TOIT, quad_segs=128).buffer(F_TOIT, quad_segs=128).intersection(Polygon([(-200, 76), (50, 76), (50, 100), (-200, 100)])))
+
+_a = np.radians(25); _xt = -(Z_TOIT - Z_CH) - F_TOIT * np.tan(np.radians(22.5))      # l'arrondi du toit part à 25 degrés : il s'imprime retourné, sans support
+_CH = _CH.union(Polygon([(_xt, Z_TOIT), (_xt + F_TOIT * np.tan(_a / 2), Z_TOIT), (_xt + F_TOIT * np.sin(_a), Z_TOIT - F_TOIT * (1 - np.cos(_a))), (_xt, Z_TOIT - F_TOIT * (1 - np.cos(_a)))]))
 
 
 @lru_cache(None)
@@ -229,11 +248,11 @@ def poche_servo():
     p = p.union(cyl(0, y, 30, 60, 21.6)).union(boite(-11, x1, y - 7.5, y + 7.5, 30, 60))
     for xv in (-32.8, -8.3):
         for s in (-1, 1):
-            p = p.union(cyl(xv, y + s * 10.2, 30, 60, PAS_M2)).union(cyl(xv, y + s * 10.2, SZ_HAUT + 2.3, 60, TETE_M2))
+            p = p.union(lamage(xv, y + s * 10.2, SZ_HAUT + 2.3, PAS_M2, TETE_M2, 26))
     return p
 
 
-VIS_PLATINE = [(24.0, 42.3), (-12.0, 47.0), (-38.9, 24.0), (35.2, 27.0)]     # la paire arrière est fraisée : elle passe sous la batterie
+VIS_PLATINE = [(18.0, 46.5), (-12.0, 47.0), (-38.9, 24.0), (35.2, 27.0)]     # la paire arrière est fraisée : elle passe sous la batterie
 RAINURE = (-42.5, -40.2, 18.0, 38.5)      # rainure de la languette de trappe : x0, x1, demi-largeur, fond
 
 
@@ -243,11 +262,25 @@ def ventre_haut(e=0.0):
     return ventre(e).union(cq.Workplane(obj=cq.Solid.extrudeLinear(fil(Z_BASSIN, e), [], V(0, 0, h)))) if h else ventre(e)
 
 
+Y_CLOISON, Z_G = 10.85, 22.0            # cloisons servos / cartes : face intérieure, départ du renfort avant
+PIED = {1: 8.6, -1: 4.4}               # largeur libre au pied, à gauche et à droite de la carte
+
+
 def bassin():
     """Coque basse : porte les 2 servos de lacet, les cartes entre eux, et reçoit la platine."""
     zb = Z_BASSIN + REHAUSSE
     ext = ventre_haut()
-    c = ext.cut(ventre_haut(PEAU).intersect(boite(-90, 90, -70, 70, Z_BAS + PEAU, 80)))
+    creux = ventre_haut(PEAU).intersect(boite(-90, 90, -70, 70, Z_BAS + PEAU, 80))
+    c = ext.cut(creux)
+    # pièce imprimée retournée : tout ce qui est en bas doit être porté. 2 cloisons entre les servos et les cartes portent le plancher,
+    # prolongées à 45 degrés vers l'avant ; leur pied rentre à 45 degrés sous la carte.
+    for s in (-1, 1):
+        Y = lambda a, b: sorted((s * a, s * b))
+        k = coin_xz(*Y(Y_CLOISON, 12.6), [(-37.2, Z_BAS), (Z_G + 13.7 - Z_BAS, Z_BAS), (13.7, Z_G), (13.7, zb), (-37.2, zb)])
+        k = k.union(coin_yz(-26.2, 13.2, [(s * 12.6, 3.0), (s * PIED[s], 3.0), (s * PIED[s], 3.8), (s * Y_CLOISON, 3.8 + Y_CLOISON - PIED[s]), (s * 12.6, 3.8 + Y_CLOISON - PIED[s])]))
+        k = k.union(coin_xz(*Y(Y_CLOISON, 13.8), [(13.0, Z_BAS), (Z_G + 13.7 - Z_BAS, Z_BAS), (13.7, Z_G), (13.0, Z_G)]))
+        k = k.union(prisme([(21, s * 11), (21, s * 13.6), (32, s * 19), (32, s * 6)], Z_BAS, Z_G).intersect(coin_xz(-60, 60, [(13.0, Z_BAS), (Z_G + 13.7 - Z_BAS, Z_BAS), (13.7, Z_G)])))      # s'évase contre l'avant
+        c = c.union(k.intersect(ext))
     flanc = ext.intersect(boite(-38.7, 13.7, 12.6, 40.6, 0, Z_BASSIN))      # logement du servo gauche ; le droit est son miroir
     c = c.union(flanc).union(miroir(flanc))
     for s in (-1, 1):
@@ -266,18 +299,18 @@ def bassin():
     c = c.intersect(demi_espaces([((0, s, -0.8), 40.6 - 0.8 * 6.0) for s in (-1, 1)]))
     p = poche_servo()
     c = c.cut(p).cut(miroir(p))
-    c = c.cut(boite(-39.0, -30.2, -8.5, 8.5, 0, 6).edges("|Z").fillet(3))      # sortie des câbles des 2 jambes
-    for x in (-25, -11):                       # aération sous les cartes ; la carte y loge le bas de ses prises
-        c = c.cut(boite(x, x + 9, -7.5, 7.5, 0, 6).edges("|Z").fillet(3))
-    c = c.cut(boite(-26.5, 14.5, URT_Y - 8.6, URT_Y + 0.3, 0, 10))                 # les prises du bas de la carte servos affleurent sous le bassin (USB-C accessible)
-    c = c.cut(boite(URT_X1 - 56.2, URT_X1 + 0.4, URT_Y - 2.0, URT_Y + 0.4, URT_Z0 - 0.4, 10))      # rainure de la carte servos
-    c = c.cut(boite(IMU_BLOC[0] - 0.5, IMU_BLOC[1] + 0.5, IMU_BLOC[2] - 0.5, IMU_BLOC[3] + 0.5, Z_IMU - 1.8 + REHAUSSE, 60).intersect(ventre_haut(PEAU)))
-    c = c.cut(boite(-11, 2.4, 10, 22, 39.4, 60))                              # câble de la jambe gauche
-    c = c.cut(boite(2.2, 24.6, -8.4, 24.4, PI_Z0 + 22.5, 60))                 # fiches du Pi
+    c = c.cut(boite(-39.0, -30.2, -Y_CLOISON, Y_CLOISON, 0, 6))      # sortie des câbles des 2 jambes
+    c = c.cut(coin_yz(-26.2, 13.2, [(-PIED[-1], 0), (PIED[1], 0), (PIED[1], 3.8), (Y_CLOISON, 3.8 + Y_CLOISON - PIED[1]), (Y_CLOISON, 12), (-Y_CLOISON, 12), (-Y_CLOISON, 3.8 + Y_CLOISON - PIED[-1]), (-PIED[-1], 3.8)]))                     # prises du bas de la carte servos (USB-C accessible) et aération
+    c = c.cut(boite(-30.3, 22.6, -Y_CLOISON, Y_CLOISON, 4.2, 10).intersect(boite(-30.3, -26.1, -20, 20, 0, 20).union(boite(13.1, 22.6, -20, 20, 0, 20))))      # la carte repose dans l'épaisseur ; barrettes de 1,2 mm en pont
+    c = c.cut(boite(IMU_X - 7.0, IMU_X + 7.0, -34.0, -9.0, 40.2 + REHAUSSE, 60))         # dessous de la centrale inertielle
+    c = c.cut(cyl(IMU_X + IMU_l / 2 + 1.5, IMU_Y, 42.0, 60, 2.6))
+    # passage des fils à gauche, vers le Pi : entaille en V à 45 degrés (le câble de la jambe gauche y passe aussi)
+    c = c.cut(coin_xz(10, 24.4, [(-6.0, 60), (-6.0, zb), (3.85, zb - 9.85), (13.7, zb), (13.7, 60)]))
+    c = c.cut(coin_yz(3.8, 24.6, [(-8.4, 60), (-8.4, PI_Z0 + 22.5), (9, PI_Z0 + 22.5), (9, 25.7), (24.4, PI_Z0 + 22.5), (24.4, 60)]).cut(boite(-90, 13.7, -20, Y_CLOISON, 0, 60).intersect(boite(-90, 90, 8.9, 20, 0, 60))))
     c = c.cut(boite(PI_X - 2, PI_X + 0.5, -33, 33, PI_Z0 - 0.5, PI_Z0 + 8).intersect(ventre_haut(1.4)))      # coins bas du Pi
-    for s in (-1, 1):                          # les câbles des servos de lacet rejoignent le centre
-        c = c.cut(boite(-28.5, -10.9, *sorted((s * 12, s * 16)), 36.2, 50)).cut(boite(-18, -10.9, *sorted((s * 14, s * 35.6)), 36.2, 50))
-        c = c.cut(boite(-37.2, -28, *sorted((s * 12, s * 19)), 37.6, 50))     # descente du câble de la jambe derrière le servo
+    for s in (-1, 1):                          # les câbles des servos de lacet rejoignent le centre par l'arrière
+        c = c.cut(boite(-18, -10.9, *sorted((s * 14, s * 35.6)), 36.2, 50))
+        c = c.cut(boite(-37.2, (-30.0, -23.0)[s < 0], *sorted((s * 10, s * 15.4)), SZ_HAUT + 2.3, 50)).cut(boite(-37.2, -30.0, *sorted((s * 15, s * 18.5)), SZ_HAUT + 2.3, 50))
         c = c.cut(boite(-28, -20.5, *sorted((s * 15, s * 41)), 39.6, 50))     # fils de puissance vers le flanc
     for x, y in VIS_PLATINE:
         for s in (-1, 1):
@@ -293,45 +326,40 @@ URT = [(URT_X1 - 27.9 + a * 24.25, URT_Z0 + 18.8 + b * 14.35) for a in (-1, 1) f
 # Raspberry Pi Zero 2 W debout en travers, à l'avant : composants et broches vers l'arrière, broches en haut
 PI_X, PI_Z0 = 27.6, 18.6                                  # dos de la carte (vers l'avant), bord bas
 PI = [(y, PI_Z0 + z) for y in (-29, 29) for z in (3.5, 26.5)]
-VIS_CARTES = [(-29.6, 8.9), (17.5, 29.0), (17.5, -29.0)]
+VIS_CARTES = [(-26.2, 7.9), (17.5, 29.0), (17.5, -29.0)]
 IMU_X, IMU_Y = 1.5, -21.4                                 # centre de la centrale inertielle, à plat dans la platine
 IMU_L, IMU_l, IMU_EP = 26.0, 16.0, 1.6                    # GY-BNO085 : largeur (Y), profondeur (X), épaisseur du circuit (cotes à mesurer)
-Z_IMU = 42.0                                              # dessous du bossage qui la porte (avant REHAUSSE)
-IMU_BLOC = (IMU_X - IMU_l / 2 - 3.6, IMU_X + IMU_l / 2 + 3.6, IMU_Y - IMU_L / 2 - 1.8, IMU_Y + IMU_L / 2 + 1.8)
+Z_IMU = 43.6                                              # dessous du circuit - 1,8 (avant REHAUSSE)
 
 
 def support_cartes():
-    zb = Z_BASSIN + REHAUSSE; x0 = URT_X1 - 55.8; xp = PI_X - 1.4 - 2.6      # xp : appui des plots du Pi
-    ya, yb = URT_Y + 2.8, URT_Y + 5.2
-    c = boite(x0, xp - 0.2, ya, yb, URT_Z0 + 1.2, zb)                         # plaque de la carte servos
-    for x, z in URT:
+    """Une seule pièce, imprimée retournée, posée sur le plan qui touche la platine : plaque de la FE-URT-2, traverse et 2 montants du Pi.
+    Le Pi est vissé par ses 2 trous du bas, le haut de la carte est calé dans une fente de la platine."""
+    zb = Z_BASSIN + REHAUSSE; x0 = URT_X1 - 55.8; xf = PI_X - 1.4; xp = xf - 2.6; ya, yb = URT_Y + 2.8, Y_CLOISON - 0.25; zt = zb - 2.2
+    c = boite(x0, 22.0, ya, yb, URT_Z0 + 1.2, zb)
+    for x, z in URT:                                                          # plots à 45 degrés du côté du plateau
         c = c.union(cyl_dir((x, ya + 0.1, z), (0, -1, 0), 6.4, ya + 0.1 - URT_Y))
-    c = c.union(boite(xp - 1.6, xp, -32.8, 32.8, 32.5, 41.8)).union(boite(xp - 4.6, xp, 7, 32.8, 39.4, 41.8))      # traverse devant la carte servos, sous les fiches du Pi
+        c = c.union(coin_yz(x - 2.4, x + 2.4, [(URT_Y, z), (URT_Y, z + 2.1), (ya + 0.1, z + 5.0), (ya + 0.1, z)]))
+    c = c.cut(boite(URT[0][0] + 5, URT[2][0] - 5, 0, 20, URT_Z0 + 5, 28).edges("|Y").chamfer(8.6))                                  # air
+    c = c.cut(coin_xz(0, 20, [(-26, 60), (-26, zb - 0.2), (-26 + zb - 33.2, 33), (14.6 - zt + 33, 33), (14.6, zt), (30, zt), (30, 60)]))      # câbles et fiches, en arche à 45 degrés
+    x, y = VIS_CARTES[0]
+    c = c.union(boite(x - 3.6, x + 3.6, URT_Y + 0.1, yb, zb - 11, zb))
+    c = c.union(boite(xp - 3.2, xp, -27, 27, zt - 6.0, zt)).union(boite(xp - 1, xp + 0.5, -3, 8, zt - 6.0, zt)).cut(boite(0, URT_X1 + 0.3, 3.0, URT_Y + 0.3, zt - 7, 60))      # traverse, sous les fiches du Pi, creusée au coin de la carte servos
     for s in (-1, 1):
         Y = lambda a, b: sorted((s * a, s * b))
-        c = c.union(boite(xp - 3.4, xp, *Y(26.4, 32.8), PI_Z0 + 0.5, zb))     # montants du Pi
-        c = c.union(boite(VIS_CARTES[1][0] - 4.4, xp, *Y(26.4, 33.4), zb - 8.5, zb).edges("|Z and <X").chamfer(1.5))
-    x, y = VIS_CARTES[0]
-    c = c.union(boite(x - 4.4, x + 4.4, 5.4, 12.3, zb - 8.5, zb))
-    for s in (-1, 1):                          # haut des montants : traverse le plancher, derrière les trous du Pi
-        c = c.union(boite(xp - 1.9, xp, *sorted((s * 26.4, s * 32.0)), zb - 1, zb + 3.4))
-    for y, z in PI:
-        c = c.union(cyl_dir((xp - 0.1, y, z), (1, 0, 0), 5.0, 2.7))
-    a, b = URT[0][0] + 5, URT[2][0] - 5                                       # air
-    c = c.cut(boite(a, b, 0, 20, URT_Z0 + 5, 34).edges("|Y").chamfer(5))
-    c = c.cut(boite(-26, -1, ya - 1, 20, 37.5, 60))                           # câbles de la jambe gauche
-    c = c.cut(boite(5.0, xp - 0.01, -8.4, 24.4, PI_Z0 + 23.6, 60))            # fiches du Pi
+        c = c.union(coin_xz(*Y(26.4, 33.0), [(xf, PI_Z0 + 0.5), (xf, PI_Z0 + 6.4), (xp, PI_Z0 + 9.0), (xp, PI_Z0 + 23.2), (xf, PI_Z0 + 23.2), (xf, zb),
+                                             (VIS_CARTES[1][0] - 3.3, zb), (VIS_CARTES[1][0] - 3.3, zb - 8.5), (xf - 6.0, zb - 8.5), (xf - 6.0, PI_Z0 + 0.5)]))
     for x, z in URT:
         c = c.cut(cyl_dir((x, yb + 1, z), (0, -1, 0), 2.5, 12))
-    for y, z in PI:
+    for y, z in PI[::2]:
         c = c.cut(cyl_dir((PI_X, y, z), (-1, 0, 0), TROU_M25, 12))
-    for x, y in VIS_CARTES:
+    for x, y in VIS_CARTES[1:]:
         c = c.cut(cyl(x, y, zb - INS_M3_P, zb + 1, INS_M3))
-    return c.cut(boite(10, 14.0, 12, 40, 0, 60)).cut(boite(10, 14.0, -40, -12, 0, 60))      # devant les logements des servos
+    return c.cut(cyl(*VIS_CARTES[0], zb - 9.5, zb + 1, 2.6))
 
 
 # ------------------------------------------------------------------ 3. platine : plancher et parois du logement de batterie
-VIS_COQUE = [(30.5, 46.0), (30.5, -46.0), (-37.5, 47.5), (-37.5, -47.5)]      # approchés, ramenés sur le contour ; cachées sous les plots
+VIS_COQUE = [(30.5, 46.0), (30.5, -46.0), (-37.5, 47.5), (-37.5, -47.5)]      # approchés, ramenés sur le contour
 Z_VIS_COQUE = Z_PLAT + 3.0
 POTEAUX_COU = [(16.0, 38.6), (16.0, -38.6), (-19.0, 38.6), (-19.0, -38.6)]
 INS_LAT = 5.2                             # inserts latéraux des coques
@@ -364,50 +392,45 @@ def platine():
     for x, y in POTEAUX_COU:
         c = c.union(cyl(x, y, z0 + 1, zh, 9.6).intersect(boite(-90, 90, *sorted((np.sign(y) * BAT_Y, 80 * np.sign(y))), 0, 90))).union(cq.Workplane(obj=cq.Solid.makeCone(5.2, 3.9, 4, V(x, y, z1), V(0, 0, 1))).intersect(boite(-90, 90, *sorted((np.sign(y) * BAT_Y, 80 * np.sign(y))), 0, 90)))
     for p in VIS_COQUE:
-        o, m = normale(p); q = o - m * (CREUX_PLOT + PEAU + 0.5 + 4.0)
+        o, m = normale(p); q = o - m * (PEAU + 0.5 + 4.0)
         c = c.union(cq.Workplane("XY").box(8, 9.4, 7.3, centered=(True, True, False)).edges("|Z and <X").chamfer(2.5)
                     .rotate((0, 0, 0), (0, 0, 1), float(np.degrees(np.arctan2(m[1], m[0])))).translate((*q, z1)).intersect(limite))
     for s in (-1, 1):
         for a, b in ((-25.5, -11), (6, 23)):
             c = c.union(boite(a, b, *sorted((s * BAT_Y, s * (BAT_Y + 4.0))), zh - 13, zh).intersect(limite))
     c = c.cut(boite(BAT_X0 - 9, BAT_X1, -BAT_Y, BAT_Y, z1, 90)).cut(boite(BAT_X0 - 9, -25.5, -BAT_Y - 2, BAT_Y + 2, z1, 90))      # logement de batterie, déport des pattes
-    c = c.union(boite(*IMU_BLOC, Z_IMU, z0 + 1).edges("|Z").chamfer(1.5))         # bossage de la centrale inertielle
     c = c.cut(boite(-60, BAT_X0, -RAINURE[2] - 1, RAINURE[2] + 1, 0, 90))    # languette de la trappe
     # passages de câbles : prises des servos, axe central, puissance ; air et câbles à travers les parois
     for s in (-1, 1):
         Y = lambda a, b: sorted((s * a, s * b))
         c = c.cut(boite(-31, -10.3, *Y(14.4, 35.6), 0, z1 + 1).edges("|Z").chamfer(0.8)).cut(boite(-31, -10.3, *Y(15, 34.9), 0, z0 + 1.7))
         c = c.cut(boite(-11, 4, *Y(BAT_Y - 1, BAT_Y + 4), z1 + 5, z1 + 20).edges("|Y").chamfer(4))
-        c = c.cut(boite(-35.6, -30, *Y(BAT_Y + 1, BAT_Y + 6), z1 + 0.7, z1 + 14.5))            # cran des pattes de la trappe
-        for x in (-28, -4):                      # ventilation cachée : l'air entre par le dessous du bassin, sort par le cou
+        c = c.cut(boite(-34.25, -30, *Y(BAT_Y + 1, BAT_Y + 6), z1 + 1.1, z1 + 13.7))           # cran des pattes de la trappe : son bord arrière appuie sur la rampe à 45 degrés et tire la trappe vers l'avant, sans jeu
+        for x in (-28, -4)[s < 0:]:              # ventilation cachée : l'air entre par le dessous du bassin, sort par le cou
             c = c.cut(boite(x, x + 8, *Y(41.6, 44.6), 0, z1 + 1).edges("|Z").fillet(1.4))
         c = c.cut(boite(5.5, 13.5, *Y(45.4, 49.6), 0, z1 + 1).edges("|Z").fillet(1.6))      # fils vers le flanc
         for p in (VIS_PLATINE[0], VIS_PLATINE[1]):
             c = c.cut(cyl(p[0], s * p[1], 0, z1 + 1, PAS_M3)).cut(cyl(p[0], s * p[1], z1, zh, TETE_M3 + 0.4))
         c = c.cut(fraisure(VIS_PLATINE[2][0], s * VIS_PLATINE[2][1], z1)).cut(fraisure(VIS_PLATINE[3][0], s * VIS_PLATINE[3][1], z1))
     # puits central : fils de batterie vers le bornier, fiches de la carte servos, câble du cou
-    c = c.cut(boite(-28.8, -1.2, -7.6, URT_Y + 0.6, 0, z1 + 1).edges("|Z").chamfer(2)).cut(boite(-37, -20, -11, 1.8, 0, z1 + 1).edges("|Z").chamfer(2)).cut(boite(-6.6, -1.2, 0, 8.0, 0, z1 + 1))
+    c = c.cut(boite(-28.8, -1.2, -7.6, URT_Y - 1.2, 0, z1 + 1).edges("|Z").chamfer(1.2)).cut(boite(-21.8, -1.2, -7.6, URT_Y + 0.6, 0, z1 + 1).edges("|Z").chamfer(1.8)).cut(boite(-37, -20, -11, 1.8, 0, z1 + 1).edges("|Z").chamfer(2)).cut(boite(-6.6, -1.2, 0, 8.0, 0, z1 + 1))
     # le haut du Pi et ses fiches affleurent dans le plancher
-    c = c.cut(boite(5.4, 24.6, -7.9, 24.0, 0, z1 + 1)).cut(boite(17, 30.2, -26.2, 26.2, 0, z1 + 1)).cut(boite(21.3, 28.4, -33.2, 33.2, 0, z1 + 1))
+    c = c.cut(boite(5.4, 24.6, -7.9, 24.0, 0, z1 + 1)).cut(boite(17, 30.2, -26.2, 26.2, 0, z1 + 1)).cut(boite(PI_X - 1.7, PI_X + 0.3, -33.0, 33.0, 0, z1 + 1))      # fente : cale le haut du Pi
+    c = c.cut(boite(-28.0, -17.8, -48.4, -43.4, 0, z1 + 1).edges("|Z").fillet(2.2))      # câble du cou et fils du régulateur : montent dans le flanc droit, hors du chemin de la batterie
+    c = c.cut(coin_yz(-32.5, -24.2, [(-45, zh - 4.6), (-39.1, zh - 4.6), (-36.0, zh - 1.5), (-36.0, zh + 1), (-45, zh + 1)]))      # coin arrière droit de la paroi abattu : le câble du cou passe par-dessus
     # centrale inertielle : posée par le dessus, composants vers le bas, tenue par 2 têtes de vis M2 sous le niveau du fond
     a, b = IMU_l / 2 + 0.2, IMU_L / 2 + 0.2
     c = c.cut(boite(IMU_X - a, IMU_X + a, IMU_Y - b, IMU_Y + b, Z_IMU + 1.8, z1 + 1)).cut(boite(IMU_X - a + 1.4, IMU_X + a - 1.4, IMU_Y - b + 1.4, IMU_Y + b - 1.4, 0, z1 + 1))
     for x in (IMU_X - a - 1.3, IMU_X + a + 1.3):
         c = c.cut(cyl(x, IMU_Y, 30, z1 + 1, 1.7)).cut(cyl(x, IMU_Y, Z_IMU + 1.8 + IMU_EP - 0.1, z1 + 1, 4.4))
-    c = c.cut(boite(BAT_X1 - 1, BAT_X1 + 4, -12, 12, z1 + 5, z1 + 13).edges("|X").chamfer(3))
+    c = c.cut(boite(BAT_X1 - 1, BAT_X1 + 4, -11, 11, z1 + 5, z1 + 13).edges("|X").chamfer(3.9))
     for x, y in VIS_CARTES:
         c = c.cut(fraisure(x, y, z1))
     for x, y in POTEAUX_COU:
         c = c.cut(cyl(x, y, zh - INS_M3_P, zh + 1, INS_M3)).cut(cyl(x, y, zh - 10, zh + 1, 3.2))
     for p in VIS_COQUE:
-        o, m = normale(p); q = (*(o - m * (CREUX_PLOT + PEAU)), Z_VIS_COQUE)
+        o, m = normale(p); q = (*(o - m * PEAU), Z_VIS_COQUE)
         c = c.cut(cyl_dir(q, (-m[0], -m[1], 0), INS_M3, INS_LAT + 0.4))
-    for p, _ in PLOTS:                         # dégagement de la paroi épaissie derrière les plots
-        t = tube_plot(p, 2.9).cut(haut(PEAU + CREUX_PLOT + 0.4, 40))
-        for dx in ((0, 1.2, 2.4, 3.6) if p[0] > 0 else (0,)):      # et de son passage quand on retire la coque avant
-            c = c.cut(t.translate((dx, 0, 0)))
-        for q, w in tetons(p):
-            c = c.cut(cyl_dir(q, w, 6.0, 9))
     return c
 
 
@@ -431,6 +454,8 @@ def chaise():
     u = u.cut(boite(x_ar, 60, -16.05, 16.05, zs, 160))
     u = u.cut(boite(x_ar, 60, 0, 17.4, COU_Z - 7.6, COU_Z + 7.6))
     u = u.cut(boite(x_ar, 60, -18.0, 0, COU_Z - 9.6, COU_Z + 9.6))
+    for y0, y1, z, xa in ((16.0, 17.4, COU_Z + 7.6, x_ar), (-18.0, -16.0, COU_Z + 9.6, COU_X - 30.6)):      # dessus des dégagements en pente : pas de support
+        i, e = (y0, y1) if y0 > 0 else (y1, y0); u = u.cut(coin_yz(xa, 60, [(i, z - 0.1), (e, z - 0.1), (e, z), (i, z + abs(e - i))]))
     c = c.union(u)
     # butée avant et ses nervures
     c = c.union(boite(x_av, x_av + 3, -13, 13, z0, zs + 6).edges("|X and >Z").chamfer(3))
@@ -456,55 +481,30 @@ def chaise():
         c = c.cut(cyl_dir((COU_X - 32.8, 0, COU_Z + dz), (0, -1, 0), PAS_M2, 30)).cut(cyl_dir((COU_X - 32.8, -18.2, COU_Z + dz), (0, -1, 0), TETE_M2, 10))
     c = c.cut(boite(COU_X - 17.2, COU_X - 8, -30, -17.9, COU_Z - 10.6, COU_Z))      # fiche du servo de cou
     c = c.cut(boite(-40, -30.6, -33.0, -24.6, z0 - 1, zs + 9).edges("|Z and >X").fillet(2))      # montée du câble du cou, coin arrière droit
+    c = c.cut(prisme([(-24.6, -60), (-24.6, -39.6), (-33, -27.0), (-45, -27.0), (-45, -60)], z0 - 1, zs + 9))      # le câble du cou tourne autour du coin arrière droit
     return c.cut(boite(-12, 20, -9, 9, 60, zs + 0.1).edges("|Z").chamfer(4))      # passage de câbles / air
 
 
 # ------------------------------------------------------------------ 4-5. coques
 X_JOINT = 0.0
-# plots TPU : (point du contour au centre, sens de la coque) ; placés là où la coque touche le sol (étude des chutes)
-PLOTS = [(p, 1 if p[0] > 0 else -1) for p in VIS_COQUE]
-Z_PLOT, PLOT_L, PLOT_H, SAILLIE = 53.2, 9.5, 6.4, 2.2     # centre, demi-longueur, demi-hauteur, dépassement
 
 
 def ouverture_cou(e=0.0):
     return boite(-28.9 - e, 31.5 + e, -26 - e, 26 + e, 70, 110).edges("|Z").fillet(6 + e)
 
 
-def tronc(p, n, d1, d2, h):
-    return cq.Workplane(obj=cq.Solid.makeCone(d1 / 2, d2 / 2, h, V(*p), V(*n)))
-
-
-def tube_plot(p, k=0.0, prof=30):
-    """Prisme rectangulaire aux coins ronds, centré sur le plot, le long de sa normale, agrandi de k."""
-    o, m = normale(p)
-    return cq.Workplane(cq.Plane(origin=(*(o - 12 * m), Z_PLOT), xDir=(-m[1], m[0], 0), normal=(m[0], m[1], 0))).rect(2 * (PLOT_L + k), 2 * (PLOT_H + k)).extrude(prof).edges(cq.selectors.ParallelDirSelector(V(m[0], m[1], 0))).fillet(5.0 + k)
-
-
-def tetons(p):
-    """2 tétons par plot, parallèles à la normale : (point sur le fond du creux, direction vers l'intérieur)."""
-    o, m = normale(p); t = np.array([-m[1], m[0]]); t = t if t[1] * p[1] < 0 else -t      # t : vers le plan de symétrie
-    r = []
-    for dt, z in ((5.6, Z_PLOT + 1.6), (-5.6, Z_PLOT + 1.6)):
-        ligne = LineString([o + t * dt - 20 * m, o + t * dt + 20 * m]).intersection(CONTOUR.exterior)
-        q = np.array(ligne.coords[0]) - m * CREUX_PLOT
-        r.append(((*q, z), (-m[0], -m[1], 0)))
-    return r
-
-
 def coques():
     ext, creux = haut(), haut(PEAU, Z_BASSIN - 1)
-    fond, dos = haut(CREUX_PLOT, 40), haut(PEAU + CREUX_PLOT, 40)
-    for p, _ in PLOTS:                         # creux du plot dans la peau, paroi épaissie d'autant derrière
-        ext, creux = ext.cut(tube_plot(p, 0.25).cut(fond)), creux.cut(tube_plot(p, 2.4).cut(dos))
-        for q, w in tetons(p):
-            ext = ext.cut(cyl_dir(tuple(np.array(q) - 2 * np.array(w)), w, 4.0, 12))
-            ext = ext.cut(cyl_dir(tuple(np.array(q) + (PEAU + 0.05) * np.array(w)), w, 6.6, 8))      # portée plane pour la tête du téton
-    for p in VIS_COQUE:                        # vis M3 à tête fraisée, cachées sous les plots
+    for p in VIS_COQUE:                        # vis M3 à tête fraisée, à fleur de la coque
         o, m = normale(p); w = (-m[0], -m[1], 0)
         creux = creux.cut(cyl_dir((*o, Z_VIS_COQUE), w, 8.6, 12).cut(haut(PEAU + 0.45, 40)))      # appui à 0,15 mm de la platine
-        q = (*(o - CREUX_PLOT * m), Z_VIS_COQUE)
+        q = (*o, Z_VIS_COQUE)
         t = cq.Workplane("XZ").polyline([(0, -4), (3.3, -4), (3.3, 0), (1.7, 1.6), (1.7, 10), (0, 10)]).close().revolve(360, (0, 0), (0, 1)).val()
         ext = ext.cut(cq.Workplane(obj=t.moved(cq.Plane(origin=q, xDir=(0, 0, 1), normal=w).location)))
+    # montants de part et d'autre de la trappe : 4,2 mm au lieu de 2,4, à l'intérieur, au-dessus des vis
+    for s in (-1, 1):
+        creux = creux.cut(haut(PEAU - 0.2, 40).cut(haut(PEAU + 1.8, 40)).intersect(coin_yz(-60, -27, [(s * 37.1, 55.2), (s * 60, 55.2), (s * 60, 90), (s * 37.1, 90)])).intersect(coin_xz(-60, 60, [(-60, 55.2), (-29, 55.2), (-27, 57.2), (-27, 90), (-60, 90)]))
+                          .cut(boite(-60, -20, -39.4, 39.4, 40, 73.6)))      # place des parois du logement
     j = 0.08
     # bourrelet intérieur autour du cou : raidit le bord du toit
     ourlet = ouverture_cou(3.0).cut(boite(-90, 90, -70, 70, 0, 79.4)).cut(boite(-32, -15.3, -34, -15, 0, 120))      # sans bourrelet à droite derrière : le câble du cou y passe
@@ -514,7 +514,7 @@ def coques():
     # le dos porte une languette continue qui s'emboîte sous l'avant : aligne et solidarise les deux coques
     ar = ext.intersect(boite(-90, X_JOINT - j, -70, 70, 0, 120)).cut(creux)
     ar = ar.union(haut(PEAU - 0.4).cut(haut(PEAU + 1.6, 40)).intersect(boite(-5, X_JOINT - j, -70, 70, Z_PLAT + 1.2, 100)))
-    ar = ar.union(haut(PEAU + 0.2).cut(haut(PEAU + 1.6, 40)).intersect(boite(-5, 5, -70, 70, Z_PLAT + 1.2, 100)))
+    ar = ar.union(haut(PEAU + 0.2).cut(haut(PEAU + 1.6, 40)).intersect(coin_xz(-70, 70, [(-5, Z_PLAT + 1.2), (5, Z_PLAT + 1.2), (5, Z_TOIT - PEAU - 5.2), (-0.2, Z_TOIT - PEAU), (-0.2, 100), (-5, 100)])))      # s'efface à 45 degrés sous le toit
     ar = ar.cut(ouverture_trappe())
     an = haut(PEAU - 0.3).cut(haut(PEAU + 4.5, 40))
     ent = haut(PEAU - 0.3)
@@ -536,42 +536,38 @@ def coques():
     return r
 
 
-# ------------------------------------------------------------------ 6. plots pare-chocs (TPU 95A)
-def plot(p):
-    c = tube_plot(p).intersect(haut(-SAILLIE, 40)).cut(haut(CREUX_PLOT, 30))
-    o, m = normale(p)
-    c = c.faces(cq.selectors.DirectionMinMaxSelector(V(m[0], m[1], 0), True)).edges().fillet(1.9)
-    for q, w in tetons(p):
-        a = np.array(q) - 0.8 * np.array(w); b = np.array(q) + (PEAU + 0.2) * np.array(w)
-        c = c.union(cyl_dir(tuple(a), w, 3.7, 0.8 + PEAU + 0.3)).union(tronc(tuple(b), w, 5.0, 3.0, 1.8))
-    return c
-
-
 # ------------------------------------------------------------------ 7. trappe batterie
 Z_TRAPPE, Y_TRAPPE = 76.0, BAT_Y + 2.5            # haut et demi-largeur de l'ouverture dans la coque arrière
 
 
 def ouverture_trappe(j=0.0):
-    return boite(-90, -37.5, -Y_TRAPPE + j, Y_TRAPPE - j, 30, Z_TRAPPE - j)
+    return boite(-90, -37.5, -Y_TRAPPE + j, Y_TRAPPE - j, 30, Z_TRAPPE - j).edges("|X and >Z").fillet(3.0)      # coins ronds : le montant de la coque casse moins
 
 
 def trappe():
-    """Tout le dos, sans outil : languette en bas, 2 pattes à cran sur les côtés ; tirer par la prise d'ongle, pousser jusqu'au clic."""
+    """Tout le dos, sans outil : languette en bas, 2 pattes à cran sur les côtés ; tirer par la poignée, pousser jusqu'au clic."""
     x0, x1, l, zf = RAINURE
-    c = haut().cut(haut(PEAU, 40)).intersect(ouverture_trappe(0.3)).intersect(boite(-90, 0, -60, 60, Z_BASSIN + 0.3, 90)).cut(cq.Workplane("XZ", origin=(0, 60, 0)).polyline([(-60, 40), (-42.6, 40), (-42.6, Z_BASSIN + 0.3), (-60, Z_BASSIN + 0.3 + 17.4 * 0.35)]).close().extrude(120))
+    c = haut().cut(haut(PEAU, 40)).intersect(ouverture_trappe(0.2)).intersect(boite(-90, 0, -60, 60, Z_BASSIN + 0.2, 90)).cut(cq.Workplane("XZ", origin=(0, 60, 0)).polyline([(-60, 40), (-42.6, 40), (-42.6, Z_BASSIN + 0.2), (-60, Z_BASSIN + 0.2 + 17.4 * 0.35)]).close().extrude(120))
     # languette du bas, bout aminci pour entrer en biais
-    lg = cq.Workplane("XZ", origin=(0, l - 0.5, 0)).polyline([(-44.4, Z_BASSIN + 0.4), (x0 + 0.2, Z_BASSIN + 0.4), (x0 + 0.2, zf + 0.5), (x0 + 0.9, zf + 0.5), (x1 - 0.3, Z_BASSIN - 0.4), (x1 - 0.3, Z_PLAT - 0.5), (-44.4, Z_PLAT + 3.8)]).close().extrude(2 * l - 1)
+    lg = cq.Workplane("XZ", origin=(0, l - 0.25, 0)).polyline([(-44.4, Z_BASSIN + 0.4), (x0 + 0.15, Z_BASSIN + 0.4), (x0 + 0.15, zf + 0.5), (x0 + 0.9, zf + 0.5), (x1 - 0.25, Z_BASSIN - 0.4), (x1 - 0.25, Z_PLAT - 0.5), (-44.4, Z_PLAT + 3.8)]).close().extrude(2 * l - 0.5)
     c = c.union(lg)
+    for y in (-13, 0, 13):                     # 3 nervures à écraser : rattrapent le jeu de la languette dans la rainure
+        c = c.union(prisme([(x1 - 0.6, y - 1.0), (x1 - 0.02, y - 0.3), (x1 - 0.02, y + 0.3), (x1 - 0.6, y + 1.0)], Z_BASSIN - 1.6, Z_PLAT - 0.5))
     for s in (-1, 1):
         Y = lambda a, b: sorted((s * a, s * b))
         zb = Z_PLAT + 0.4
         p = cq.Workplane("XZ").polyline([(-44.6, zb), (-26, zb), (-26, zb + 13.6), (-41.2, Z_TRAPPE - 0.5), (-44.6, Z_TRAPPE - 0.5)]).close().extrude(1.4)      # patte flexible, dessus à 45 degrés
-        p = p.translate((0, BAT_Y + 1.8 if s > 0 else -BAT_Y - 0.4, 0)).intersect(haut(0.6, 40))
+        p = p.translate((0, BAT_Y + 1.9 if s > 0 else -BAT_Y - 0.5, 0)).intersect(haut(0.6, 40)).intersect(ouverture_trappe(0.2).union(boite(-37.6, 0, -50, 50, 30, 90)))
         b = prisme([(-34.6, s * (BAT_Y + 1.3)), (-34.6, s * (BAT_Y + 1.8)), (-33.8, s * (BAT_Y + 2.6)), (-33.2, s * (BAT_Y + 2.6)), (-30.8, s * (BAT_Y + 1.8)), (-30.8, s * (BAT_Y + 1.3))], zb + 1, zb + 13)
         c = c.union(p).union(b)
-    # prise d'ongle, peau doublée derrière
-    c = c.union(haut(2.0, 40).cut(haut(3.9, 40)).intersect(boite(-90, -30, -16, 16, 61.5, 71.8)))
-    return c.cut(boite(-90, -30, -13, 13, 64.2, 69.0).edges("|X").fillet(2.3).cut(haut(1.6, 40)))
+    # poignée : creux de 28 x 10 mm avec une visière ; le bout des doigts passe derrière la lèvre. Pentes à 45 degrés : sans support, retournée
+    xe, xl, xf, xd = -46.8, -44.6, -41.6, -40.0                               # dehors de la visière, dos de la lèvre, fond du creux, dos du fond
+    zl, zc, zr = 66.2, 69.0, 56.0                                             # bas de la lèvre, haut du creux, bas du creux
+    c = c.union(coin_xz(-15.8, 15.8, [(-43.6, zr + 0.6), (xd, zr + 4.2), (xd, 70.4), (-42.4, 72.8), (-43.6, 72.8)]).intersect(haut(0.8, 40)))
+    c = c.union(coin_xz(-16.5, 16.5, [(-42.6, 72.9), (xe, 72.9 + xe + 42.6), (xe, zl), (-42.6, zl)]).intersect(boite(-60, -30, -16.5, 16.5, zl, 80).edges("|X and <Z").fillet(2.4))
+                .intersect(prisme([(-42, 16.5), (-44.4, 16.5), (xe, 14.1), (xe, -14.1), (-44.4, -16.5), (-42, -16.5)], 0, 90)))
+    c = c.cut(coin_xz(-14, 14, [(-60, zr - 60 - xf + 3.4), (xf, zr + 3.4), (xf, zc), (xl, zc), (xl, zl), (-60, zl)]).intersect(boite(-61, -30, -14, 14, zr - 0.4, 80).edges("|X").fillet(3)))
+    return c
 
 
 # ------------------------------------------------------------------ 8. cales : une par batterie, elles seules changent
@@ -587,20 +583,17 @@ def cale(nom):
     B = BATTERIES[nom]["boites"]; h = B[0][4]; zp = Z_CHAISE - 0.6 - h
     xa, xb = min(b[0] for b in B), max(b[1] for b in B); ya, yb = min(b[2] for b in B) - 0.4, max(b[3] for b in B) + 0.4
     y0, y1 = -BAT_Y + 0.3, BAT_Y - 0.3; x0 = max(min(xa - 2.4, -33.4), BAT_X0 + 1.5)
-    c = boite(x0, xb, y0, y1, zp - 1.6, zp)                                   # plateau
-    for y in (y0, -10.6, 24.6, y1 - 1.6):                                     # nervures, hors des fiches du Pi
-        c = c.union(boite(x0, 17.0, y, y + 1.6, Z_PLAT + 0.2, zp - 1.5))
-    for x in (x0, -4.0):
-        for a, b in ((y0, -9.0), (24.6, y1)):
-            c = c.union(boite(x, x + 1.6, a, b, Z_PLAT + 0.2, zp - 1.5))
+    zc = Z_PLAT + 0.2; c = boite(x0, xb, y0, y1, zc, zp)                      # grille pleine hauteur : tout part du plateau d'impression
+    for u, v in ((-34.5, -24.4), (-22.0, -12.6), (-10.2, 0.6), (3.0, 27.9)):
+        for a, b in ((-32.2, -17.4), (-15.0, -5.5), (6.0, 18.0), (20.4, 32.2)):
+            if u + 1 > x0:
+                c = c.cut(boite(max(u, x0 + 2.4), v, a, b, 0, zp + 0.01).edges("|Z").chamfer(1.4))
     if xa - 2.4 > BAT_X0 + 1.5:                 # arrêt arrière
-        c = c.union(boite(xa - 2.4, xa - 0.3, y0, y1, zp - 1.6, zp + 7))
+        c = c.union(boite(xa - 2.4, xa - 0.3, y0, y1, zc, zp + 7))
     for a, b in ((y0, ya), (yb, y1)):
         if b - a > 1.2:
-            c = c.union(boite(xa, xb, *((a, b) if b - a < 4 else (a, a + 2.4) if a > 0 else (b - 2.4, b)), zp - 1.6, zp + 12))
-    for x in (-24.0, -10.0, 4.0, 17.0):         # allègement
-        for a, b in ((-31.5, -18.5), (-15.5, -5.5), (8.0, 19.0), (22.0, 31.5)):
-            c = c.cut(boite(x, x + 10.5, a, b, zp - 1.7, zp + 0.01).edges("|Z").chamfer(2))
+            c = c.union(boite(xa, xb, *((a, b) if b - a < 4 else (a, a + 2.4) if a > 0 else (b - 2.4, b)), zc, zp + 12))
+    c = c.cut(boite(8.9, 27.9, -33.3, 33.3, 0, Z_PLAT + 1.9))                 # au-dessus du Pi et de ses fiches : les barres passent en pont
     c = c.cut(boite(-30.0, 60, *Y_CANAL, 0, 200))                             # canal ouvert vers l'avant : la cale se glisse par l'arrière
     return c.cut(boite(-60, -31, -11, 2, 0, 200))
 
@@ -608,16 +601,11 @@ def cale(nom):
 # ------------------------------------------------------------------ assemblage / export
 COUL = {"bassin": (0.94, 0.63, 0.19), "platine": (0.13, 0.14, 0.16), "chaise_cou": (0.13, 0.14, 0.16),
         "coque_avant": (0.94, 0.63, 0.19), "coque_arriere": (0.94, 0.63, 0.19), "trappe_batterie": (0.94, 0.63, 0.19),
-        "plot_avant_G_TPU": (0.94, 0.63, 0.19), "plot_avant_D_TPU": (0.94, 0.63, 0.19),
-        "plot_arriere_G_TPU": (0.94, 0.63, 0.19), "plot_arriere_D_TPU": (0.94, 0.63, 0.19),
         "support_cartes": (0.13, 0.14, 0.16)}
 CALES = {"cale_2x850": "2x850", "cale_titan": "titan"}      # une seule à la fois dans le robot
 # rotation (axe, angle) qui pose la pièce sur le plateau
 IMPRESSION = {"bassin": ((1, 0, 0), 180), "coque_avant": ((1, 0, 0), 180), "coque_arriere": ((1, 0, 0), 180), "trappe_batterie": ((1, 0, 0), 180),
               "support_cartes": ((1, 0, 0), 180), "chaise_cou": ((0, 0, 1), 0)}
-for _n, (_p, _) in zip(("avant_G", "avant_D", "arriere_G", "arriere_D"), PLOTS):       # plots : face extérieure sur le plateau
-    _m = normale(_p)[1]
-    IMPRESSION[f"plot_{_n}_TPU"] = ((-float(_m[1]), float(_m[0]), 0), 90)
 
 
 def pieces(noms=None):
@@ -629,10 +617,7 @@ def pieces(noms=None):
     r.update({n: cale(CALES[n]) for n in noms if n in CALES})
     if {"coque_avant", "coque_arriere"} & set(noms):
         r.update(zip(("coque_avant", "coque_arriere"), coques()))
-    for n, (p, _) in zip([n for n in COUL if n.startswith("plot")], PLOTS):
-        if n in noms:
-            r[n] = plot(p)
-    return {n: w if n in ("bassin", "support_cartes") else w.translate((0, 0, REHAUSSE)) for n, w in r.items()}
+    return {n: w if n == "bassin" or n.startswith("support") else w.translate((0, 0, REHAUSSE)) for n, w in r.items()}
 
 
 def exporter(p, dossier):

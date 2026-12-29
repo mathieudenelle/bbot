@@ -6,7 +6,7 @@ import numpy as np
 import cadquery as cq
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ICI, "..", "corps"))
-from corps import V, boite, cyl, cyl_dir, COU_X, COU_Z as _Z, REHAUSSE, PAS_M3, PAS_M2, TETE_M2, INS_M3        # noqa: E402
+from corps import V, boite, cyl, cyl_dir, lamage, coin_xz, COU_X, COU_Z as _Z, REHAUSSE, PAS_M3, PAS_M2, TETE_M2, INS_M3        # noqa: E402
 
 # ------------------------------------------------------------------ paramètres
 H_COU = 44.0                     # axe de tangage -> face du palonnier de lacet
@@ -35,6 +35,7 @@ def T(w):
 
 # ------------------------------------------------------------------ 1. cou : étrier palonnier -> palonnier
 Y_BRAS, Y_VIDE = 28.5, 21.7      # bras : faces extérieure (en haut) et intérieure, identiques à gauche et à droite
+X_POSE = 11.7                    # face avant du cou, posée sur le plateau d'impression
 H_EVASE = 6.0                    # au-dessous, les bras restent à ±24,7 pour passer dans l'ouverture du corps
 
 
@@ -67,10 +68,10 @@ def cou():
     p = cq.Workplane("XZ", origin=(0, 60, c)).moveTo(-12, 0).threePointArc((0, -12), (12, 0)).lineTo(13.5, h + 5).lineTo(-13.5, h + 5).close().extrude(120)
     # gorge pleine, dégagée du servo de tangage pour un recul de 45 degrés
     gorge = boite(-40, 40, -Y_VIDE - 0.05, Y_VIDE + 0.05, c + 16, c + h - 4).cut(cq.Workplane("XZ", origin=(0, 60, c)).moveTo(-40, 0).lineTo(-40, 48).lineTo(-13, 37.5).spline([(-9.6, 33.4), (0, 23.6), (14, 20.5)], includeCurrent=True).lineTo(40, 18).lineTo(40, 0).close().extrude(120))
-    ext = a.intersect(p).edges().fillet(2.2)
+    ext = a.intersect(p).edges().fillet(2.2).intersect(boite(-60, X_POSE, -60, 60, 0, 300))      # devant plat : c'est la face d'impression
     w = ext.cut(vide).union(ext.intersect(gorge))
-    w = w.union(cyl(0, 0, c + h - 4.5, c + h, 20.2))
-    w = w.union(cyl_dir((0, Y_FOU, c), (0, -1, 0), 22.6, 5.5))     # côté droit : bras écarté, la prise du servo passe derrière
+    w = w.union(cyl(0, 0, c + h - 4.5, c + h, 20.2).cut(coin_xz(-20, 20, [(8.3, c + h + 0.1), (10.6, c + h - 3.8), (12, c + h - 3.8), (12, c + h + 0.1)])))      # bossage biseauté devant : pas de support
+    w = w.union(cyl_dir((0, Y_FOU, c), (0, -1, 0), 22.6, 5.5)).cut(cq.Workplane("XY", origin=(0, 0, c - 15)).polyline([(8.7, Y_FOU + 0.1), (11.4, Y_FOU - 4.0), (20, Y_FOU - 4.0), (20, Y_FOU + 0.1)]).close().extrude(30))     # côté droit : bras écarté, la prise du servo passe derrière
     for sx in (-1, 1):
         for sy in (-1, 1):
             x, z = 4.95 * sx, 4.95 * sy
@@ -106,11 +107,19 @@ def hexagone(e=0.0, f=1.0):
     seg = []
     for k, u, v, nu, nv in Q:
         t = r * np.tan(np.arccos(np.clip(u @ v, -1, 1)) / 2); p0, p1 = k - u * t, k + v * t
-        c = p0 + nu * r; m = (p0 + p1) / 2 - c; seg.append((p0, c + m / np.linalg.norm(m) * r, p1))
+        c = p0 + nu * r; q = []
+        for w_, n_, k_, dep in ((u, nu, p0, 1), (v, nv, p1, -1)):      # côté plat : amorce à 25 degrés, imprimable sans support
+            if abs(w_[1]) < 1e-6:
+                al = np.radians(25); a_ = c - n_ * r * np.cos(al) + w_ * dep * r * np.sin(al); q.append((k_ + w_ * dep * r * np.tan(al / 2), a_))
+            else:
+                q.append((None, k_))
+        m = (q[0][1] + q[1][1]) / 2 - c; seg.append((q[0], c + m / np.linalg.norm(m) * r, q[1]))
     def fil(x):
         o = []
-        for i, (p0, m, p1) in enumerate(seg):
-            o += [cq.Edge.makeThreePointArc(pt(p0, x), pt(m, x), pt(p1, x)), cq.Edge.makeLine(pt(p1, x), pt(seg[(i + 1) % len(seg)][0], x))]
+        for i, ((f0, p0), m, (f1, p1)) in enumerate(seg):
+            s0 = seg[(i + 1) % len(seg)][0]; o.append(cq.Edge.makeThreePointArc(pt(p0, x), pt(m, x), pt(p1, x)))
+            pts = [p1] + ([f1] if f1 is not None else []) + ([s0[0]] if s0[0] is not None else []) + [s0[1]]
+            o += [cq.Edge.makeLine(pt(i_, x), pt(j_, x)) for i_, j_ in zip(pts, pts[1:])]
         return cq.Wire.assembleEdges(o)
     return fil
 
@@ -171,9 +180,9 @@ def socle():
     c = c.union(lang).cut(servo_boite())
     for s in (-1, 1):
         for x, y in VIS_TETE:
-            c = c.cut(cyl(x, s * y, -10, 40, PAS_M3)).cut(cyl(x, s * y, -10, Z_MIL - 4.5, 6.2))
+            c = c.cut(cyl(x, s * y, -10, 40, PAS_M3)).cut(lamage(x, s * y, Z_MIL - 4.5, PAS_M3, 6.2, 32, -1))
         for x in (8.3, 29.0):
-            c = c.cut(cyl(x, s * 10.25, -10, 4, PAS_M2)).cut(cyl(x, s * 10.25, -10, 0.2, TETE_M2))
+            c = c.cut(lamage(x, s * 10.25, 0.2, PAS_M2, TETE_M2, 8, -1))
     c = c.cut(cyl(0, 0, -10, 4, 21.0)).cut(boite(6, 35.6, -7.5, 7.5, 1.2, 4))                                 # palonnier, relief sous le boîtier
     return c.cut(boite(-26, -16.5, -7, 7, -10, 6).edges("|Z").fillet(3))                                      # passage du câble
 
@@ -212,12 +221,12 @@ def tourne(pts):
 def oeil_bague():
     a = np.linspace(0, np.pi, 25); m, k = (R_OEIL + R_PUP) / 2, (R_OEIL - R_PUP) / 2
     pro = [(m + k * np.cos(q), 0.8 + 4.6 * np.sin(q) ** 0.9) for q in a]
-    return tourne([(R_OEIL, 0.05)] + pro + [(R_PUP, 0.05), (7.9, 0.05), (7.9, -3.6), (9.4, -3.6), (9.4, 0.05)])
+    return tourne([(R_OEIL, 0.05)] + pro + [(R_PUP, 0.05)])
 
 
 def oeil_pupille():
     q = np.linspace(0, np.pi / 2, 16)
-    w = tourne([(0, -3.6), (7.7, -3.6), (7.7, 0.3), (8.4, 0.3)] + [(8.4 * np.cos(v), 0.9 + 3.2 * np.sin(v)) for v in q[:-1]] + [(0.4, 4.1), (0, 4.1)])
+    w = tourne([(0, -2.6), (9.4, -2.6), (9.4, -0.05), (8.4, -0.05)] + [(8.4 * np.cos(v), 0.9 + 3.2 * np.sin(v)) for v in q[:-1]] + [(0.4, 4.1), (0, 4.1)])
     return w.cut(reflet_axe(1.4).circle(2.2).extrude(10))
 
 
@@ -236,7 +245,7 @@ def tout():
 COUL = dict(cou=(0.13, 0.14, 0.16), tete_socle=(0.94, 0.63, 0.19), tete_capot=(0.94, 0.63, 0.19), tete_visage=(0.13, 0.14, 0.16), oeil_bague=(0.95, 0.93, 0.88),
             oeil_pupille=(0.03, 0.03, 0.04), oeil_reflet=(1, 1, 1))
 # rotation (axe, angle) qui pose la pièce sur le plateau
-IMPRESSION = {"cou": ((0, 1, 0), -90), "tete_capot": ((1, 0, 0), 180), "tete_visage": ((0, 1, 0), 90 - PENTE), "oeil_bague": ((0, 1, 0), -90 - PENTE),
+IMPRESSION = {"cou": ((0, 1, 0), 90), "tete_capot": ((1, 0, 0), 180), "tete_visage": ((0, 1, 0), 90 - PENTE), "oeil_bague": ((0, 1, 0), -90 - PENTE),
               "oeil_pupille": ((0, 1, 0), -90 - PENTE), "oeil_reflet": ((0, 1, 0), -90 - PENTE)}
 
 

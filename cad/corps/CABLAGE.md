@@ -40,14 +40,14 @@ Entre fiches, sertissage non compris.
 | Roulis → tangage | derrière la cuisse, en bas | **165 mm** | 2 |
 | Tangage → genou | par l'arrière de la cuisse | **130 mm, à ± 5 mm** | 2 |
 | Genou → cheville | côté intérieur | **95 mm** | 2 |
-| Y → servo de tangage du cou | derrière la batterie, coin arrière droit, sous la coque | ≈ 80 mm | 1 |
-| Y → servo de tête | même chemin, bras droit du cou, entrée par l'arrière de la tête | ≈ 280 mm | 1 |
+| Y → servo de tangage du cou | sous la platine, fente du flanc droit, puis par-dessus le coin arrière droit du logement, sous la coque. **Jamais derrière la batterie** | ≈ 115 mm | 1 |
+| Y → servo de tête | même chemin, bras droit du cou, entrée par l'arrière de la tête | ≈ 315 mm | 1 |
 
 Les câbles de 150 mm fournis avec les servos ne conviennent que pour genou → cheville ; un câble trop long se coince autant qu'un trop court, surtout tangage → genou.
 
 ## Fixation
 
-- **Cou** : un collier de 2,5 mm sur le bras droit, un autre sous l'arrière du plateau (2 trous Ø3). Laisser 57 mm libres entre la coque et le bras (60 mm frottent de 0,8 mm quand la tête penche vers l'arrière), et 60 mm entre le plateau et la tête : ce sont ces 2 boucles qui encaissent le mouvement.
+- **Cou** : un collier de 2,5 mm sur le bras droit, un autre sous l'arrière du plateau (2 trous Ø3). Laisser 60 mm libres entre la coque et le bras. **Au collier du bras, faire partir le câble vers l'arrière, à ± 30° près** : s'il descend le long du bras, il est coincé contre la chaise quand la tête penche à fond vers l'arrière (3,8 mm de passage pour un câble de 3,8 mm ; 3 mm de plus en partant vers l'arrière), et 60 mm entre le plateau et la tête : ce sont ces 2 boucles qui encaissent le mouvement.
 - **Jambes** : rien à percer. Coller ou lier le câble juste après chaque fiche pour que l'effort ne tire pas dessus.
 - Choisir du fil souple à gaine silicone : le PVC se fatigue et casse aux articulations.
 
