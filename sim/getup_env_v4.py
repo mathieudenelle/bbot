@@ -164,15 +164,15 @@ class RelevageEnvV4(RelevageEnvV3):
 DEPARTS_TEST = ("dos", "ventre", "aleatoire", "chute")
 
 
-def mesurer(model, mu, sd, clip, dr, graines, graine0, cfg=None, duree=500, departs=DEPARTS_TEST):
+def mesurer(model, mu, sd, clip, dr, graines, graine0, cfg=None, duree=500, departs=DEPARTS_TEST, env=None, options=None):
     """Rejeu déterministe. « tient » = relevé, ET debout pendant toute la dernière seconde (sauf 10 % des pas)."""
-    env = RelevageEnvV4(dr=dr, cfg=cfg)
+    env = env or RelevageEnvV4(dr=dr, cfg=cfg)
     r = {k: [] for k in ("haut", "releve", "tient", "temps", "choc", "I", "I_max", "inv", "dc", "incl", "bord")}
     par = {}
     for i, dep in enumerate(departs):
         n_ok = 0
         for k in range(graines):
-            obs, _ = env.reset(seed=graine0 + 10_000 * i + k, options={"depart": dep})
+            obs, _ = env.reset(seed=graine0 + 10_000 * i + k, options={"depart": dep, **(options(k) if options else {})})
             prog, deb, cour, inv, dcs, imax = [], [], [], [], [], 0.0
             for t in range(duree):
                 env.fort_ok = t < duree - 200        # le temps de se relever avant la mesure finale
