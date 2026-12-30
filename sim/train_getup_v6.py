@@ -41,7 +41,13 @@ class Pilote(T.Pilote):
         cfg, std = self.reglages()
         doux = float(np.clip((self.fin - time.time()) / T.FIN_DOUCE, 0.0, 1.0)) if T.ETAPES[self.e["i"]][0] == "robustesse" else 1.0
         std = melange(T.STD_FIN, std, doux)
-        lr = self.model.lr_v6 * (0.25 + 0.75 * doux)
+        # pas adapté au changement de politique mesuré : à pas fixe, KL ~0,04 et le run du 29/12 s'est dégradé (94 % -> 86 %)
+        kl = self.model.logger.name_to_value.get("train/approx_kl")
+        x = self.e.get("lr_mult", 1.0)
+        if kl is not None:
+            x = x / 1.15 if kl > 0.013 else x * 1.05 if kl < 0.007 else x
+        self.e["lr_mult"] = float(np.clip(x, 0.02, 1.0))
+        lr = self.model.lr_v6 * self.e["lr_mult"] * (0.25 + 0.75 * doux)
         self.model.lr_schedule = lambda _, v=lr: v
         with torch.no_grad():
             self.model.policy.log_std.clamp_(min=float(np.log(std)), max=float(np.log(1.3 * std)))
@@ -50,6 +56,7 @@ class Pilote(T.Pilote):
             self.logger.record("terrain/" + k, v)
         self.logger.record("curriculum/etape", self.e["i"] + self.avance())
         self.logger.record("train/std_plancher", std)
+        self.logger.record("train/lr_mult", self.e["lr_mult"])
 
     def niveaux(self):
         n = self.training_env.env_method("etat_niveaux")
@@ -98,6 +105,12 @@ if __name__ == "__main__":
     if reprise:
         with open(T.etat_de(z), encoding="utf-8") as f:
             etat = json.load(f)
+        for i, n in enumerate(etat.get("niveaux", [])[:args.envs]):
+            venv.env_method("regler_niveaux", n, indices=[i])
+    elif os.path.exists(T.etat_de(z)) and "ppo_" in z:          # --base = checkpoint d'un autre run v6 : même étape, mêmes niveaux
+        with open(T.etat_de(z), encoding="utf-8") as f:
+            etat = json.load(f)
+        etat.update(meilleur=-1e9, bon=None, chutes=0, retours=0)
         for i, n in enumerate(etat.get("niveaux", [])[:args.envs]):
             venv.env_method("regler_niveaux", n, indices=[i])
     else:
