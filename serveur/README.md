@@ -60,3 +60,18 @@ python eval_getup_v3.py --run runs/getup_v3 --tous 60        # every checkpoint 
 ```
 
 TensorBoard listens on all interfaces: fine behind the router and VPN, never forward port 6006.
+
+## GPU training (RTX 3060)
+
+`sim/marche_gpu.py` is the v17 walking environment run in parallel on the GPU (MuJoCo Warp, thousands of robots): same
+observations, rewards, servo model and randomization as the CPU version, so checkpoints are interchangeable. Every 15 min
+the CPU re-tests the current model in regular MuJoCo; that test picks `best_model`.
+
+```bash
+bash serveur/installer_gpu.sh            # 1st run: driver, then reboot; 2nd run: Python env, GPU/CPU comparison, speed test
+bash serveur/lancer_marche_gpu.sh        # 8 h, in tmux "marche"; HEURES=3 for another duration, "suite" to resume
+tail -f sim/runs/marche_gpu/train.log    # live
+cat sim/runs/marche_gpu/tests.txt        # CPU tests
+```
+
+Power: a 3060 draws up to 170 W and its makers ask for a 550 W supply with an 8-pin PCIe connector.

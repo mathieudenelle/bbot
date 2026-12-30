@@ -1,5 +1,7 @@
 # Environnements Python et caches
 .venv/
+.venv-gpu/
+sim/gpu_robots.txt
 __pycache__/
 
 # Résultats d'entraînement (checkpoints PPO, ~800 Mo) : à regénérer avec les scripts train_*.py
