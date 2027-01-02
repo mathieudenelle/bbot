@@ -13,9 +13,11 @@ RAD_PAR_PAS = 2 * 3.141592653589793 / 4096
 
 
 def trouver_port():
-    ports = sorted(glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*"))
+    """Adaptateur USB s'il y en a un, sinon le port série des broches 8 et 10 du Pi."""
+    ports = sorted(glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*")) + glob.glob("/dev/serial0")
     if not ports:
-        raise SystemExit("aucun adaptateur USB trouvé : port « USB » du Pi (pas PWR IN) + adaptateur OTG ?")
+        raise SystemExit("aucun port trouvé. Par les broches : enable_uart=1 dans la configuration du Pi, puis redémarrer. "
+                         "Par USB : port « USB » du Pi (pas PWR IN) + adaptateur OTG ?")
     return ports[0]
 
 
