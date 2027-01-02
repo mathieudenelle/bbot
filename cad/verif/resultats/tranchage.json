@@ -1,0 +1,363 @@
+[
+ {
+  "piece": "bassin",
+  "duree": "3h 17m 4s",
+  "masse_g": 92.67,
+  "couches": 205,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 1.03,
+  "surplomb_paroi_g": 0.06,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "corps\\stl\\bassin.stl",
+  "support_auto_g": 4.61
+ },
+ {
+  "piece": "cale_2x850",
+  "duree": "24m 19s",
+  "masse_g": 6.66,
+  "couches": 124,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.05,
+  "surplomb_paroi_g": 0.04,
+  "reglages": {
+   "parois": 3,
+   "remplissage": 15,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "corps\\stl\\cale_2x850.stl",
+  "support_auto_g": 0.43
+ },
+ {
+  "piece": "cale_titan",
+  "duree": "25m 30s",
+  "masse_g": 8.78,
+  "couches": 87,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.0,
+  "surplomb_paroi_g": 0.05,
+  "reglages": {
+   "parois": 3,
+   "remplissage": 15,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "corps\\stl\\cale_titan.stl",
+  "support_auto_g": 0.47
+ },
+ {
+  "piece": "chaise_cou",
+  "duree": "1h 11m 55s",
+  "masse_g": 29.28,
+  "couches": 151,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 1.51,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 6,
+   "remplissage": 60,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "corps\\stl\\chaise_cou.stl",
+  "support_auto_g": 0.0
+ },
+ {
+  "piece": "coque_arriere",
+  "duree": "54m 12s",
+  "masse_g": 23.41,
+  "couches": 199,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.44,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "corps\\stl\\coque_arriere.stl",
+  "support_auto_g": 1.02
+ },
+ {
+  "piece": "coque_avant",
+  "duree": "45m 2s",
+  "masse_g": 25.75,
+  "couches": 199,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.34,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "corps\\stl\\coque_avant.stl",
+  "support_auto_g": 1.04
+ },
+ {
+  "piece": "platine",
+  "duree": "1h 34m 19s",
+  "masse_g": 37.48,
+  "couches": 146,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 1.06,
+  "surplomb_paroi_g": 0.01,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "corps\\stl\\platine.stl",
+  "support_auto_g": 0.84
+ },
+ {
+  "piece": "support_cartes",
+  "duree": "37m 22s",
+  "masse_g": 10.49,
+  "couches": 191,
+  "support": true,
+  "support_g": 1.38,
+  "pont_g": 0.06,
+  "surplomb_paroi_g": 0.08,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 3
+  },
+  "extrusion_relative": true,
+  "avertissements": "uested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0\nError: Not precalculated Placeable areas requested, radius 0, layer 0, critical: 0",
+  "stl": "corps\\stl\\support_cartes.stl",
+  "support_auto_g": 1.38
+ },
+ {
+  "piece": "trappe_batterie",
+  "duree": "28m 46s",
+  "masse_g": 9.4,
+  "couches": 184,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.0,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 5
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "corps\\stl\\trappe_batterie.stl",
+  "support_auto_g": 0.69
+ },
+ {
+  "piece": "cou",
+  "duree": "57m 4s",
+  "masse_g": 23.64,
+  "couches": 119,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.28,
+  "surplomb_paroi_g": 0.04,
+  "reglages": {
+   "parois": 5,
+   "remplissage": 40,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "tete\\stl\\cou.stl",
+  "support_auto_g": 1.13
+ },
+ {
+  "piece": "oeil_bague",
+  "duree": "4m 33s",
+  "masse_g": 2.05,
+  "couches": 27,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.0,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "tete\\stl\\oeil_bague.stl",
+  "support_auto_g": 0.0
+ },
+ {
+  "piece": "oeil_pupille",
+  "duree": "4m 44s",
+  "masse_g": 1.27,
+  "couches": 33,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.02,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "tete\\stl\\oeil_pupille.stl",
+  "support_auto_g": 0.0
+ },
+ {
+  "piece": "oeil_reflet",
+  "duree": "38s",
+  "masse_g": 0.03,
+  "couches": 12,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.0,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "tete\\stl\\oeil_reflet.stl",
+  "support_auto_g": 0.0
+ },
+ {
+  "piece": "tete_capot",
+  "duree": "1h 49m 29s",
+  "masse_g": 52.21,
+  "couches": 124,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 1.89,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "tete\\stl\\tete_capot.stl",
+  "support_auto_g": 0.0
+ },
+ {
+  "piece": "tete_socle",
+  "duree": "2h 14m 49s",
+  "masse_g": 64.1,
+  "couches": 140,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 1.81,
+  "surplomb_paroi_g": 0.02,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "tete\\stl\\tete_socle.stl",
+  "support_auto_g": 0.91
+ },
+ {
+  "piece": "tete_visage",
+  "duree": "17m 3s",
+  "masse_g": 10.54,
+  "couches": 13,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 1.1,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "tete\\stl\\tete_visage.stl",
+  "support_auto_g": 0.0
+ },
+ {
+  "piece": "plateau",
+  "duree": "50m 3s",
+  "masse_g": 16.77,
+  "couches": 83,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.09,
+  "surplomb_paroi_g": 0.02,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "eprouvettes\\stl\\plateau.stl",
+  "support_auto_g": 0.92
+ },
+ {
+  "piece": "plateau_joints",
+  "duree": "32m 45s",
+  "masse_g": 10.91,
+  "couches": 140,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.29,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 0
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "eprouvettes\\stl\\plateau_joints.stl",
+  "support_auto_g": 0.0
+ },
+ {
+  "piece": "plateau_retouche",
+  "duree": "45m 43s",
+  "masse_g": 17.42,
+  "couches": 83,
+  "support": false,
+  "support_g": 0.0,
+  "pont_g": 0.02,
+  "surplomb_paroi_g": 0.0,
+  "reglages": {
+   "parois": 4,
+   "remplissage": 30,
+   "bordure": 3
+  },
+  "extrusion_relative": true,
+  "avertissements": "",
+  "stl": "eprouvettes\\stl\\plateau_retouche.stl",
+  "support_auto_g": 0.0
+ }
+]
